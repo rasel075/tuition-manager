@@ -1,0 +1,244 @@
+
+{{define "content"}}
+
+<div class="max-w-4xl mx-auto">
+
+    <!-- Heading -->
+    <div class="mb-8">
+        <h2 class="text-2xl font-bold text-slate-800">
+            Add New Student
+        </h2>
+
+        <p class="text-slate-500 mt-1">
+            Enter student information below.
+        </p>
+    </div>
+
+    <!-- Student Form -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+
+        <form id="studentForm">
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+                <!-- Name -->
+                <div>
+                    <label class="block text-sm font-medium mb-2">
+                        Student Name *
+                    </label>
+
+                    <input
+                        type="text"
+                        id="name"
+                        required
+                        placeholder="Enter student name"
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                </div>
+
+                <!-- Phone -->
+                <div>
+                    <label class="block text-sm font-medium mb-2">
+                        Phone Number
+                    </label>
+
+                    <input
+                        type="tel"
+                        id="phone"
+                        placeholder="01XXXXXXXXX"
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                </div>
+
+                <!-- Class -->
+                <div>
+                    <label class="block text-sm font-medium mb-2">
+                        Class
+                    </label>
+
+                    <input
+                        type="text"
+                        id="class"
+                        placeholder="Example: Class 10"
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                </div>
+
+                <!-- School -->
+                <div>
+                    <label class="block text-sm font-medium mb-2">
+                        School
+                    </label>
+
+                    <input
+                        type="text"
+                        id="school"
+                        placeholder="Enter school name"
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                </div>
+
+                <!-- Subject -->
+                <div>
+                    <label class="block text-sm font-medium mb-2">
+                        Subject
+                    </label>
+
+                    <input
+                        type="text"
+                        id="subject"
+                        placeholder="Math, Physics"
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                </div>
+
+                <!-- Monthly Fee -->
+                <div>
+                    <label class="block text-sm font-medium mb-2">
+                        Monthly Fee (৳) *
+                    </label>
+
+                    <input
+                        type="number"
+                        id="monthly_fee"
+                        min="1"
+                        required
+                        placeholder="1500"
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                </div>
+
+                <!-- Joining Date -->
+                <div>
+                    <label class="block text-sm font-medium mb-2">
+                        Joining Date *
+                    </label>
+
+                    <input
+                        type="date"
+                        id="joining_date"
+                        required
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                </div>
+
+                <!-- Status -->
+                <div>
+                    <label class="block text-sm font-medium mb-2">
+                        Student Status
+                    </label>
+
+                    <select
+                        id="status"
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                    </select>
+                </div>
+
+            </div>
+
+            <!-- Message -->
+            <p id="message" class="mt-5 text-sm"></p>
+
+            <!-- Buttons -->
+            <div class="flex flex-col sm:flex-row gap-3 mt-8">
+
+                <button
+                    type="submit"
+                    id="submitButton"
+                    class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium"
+                >
+                    Save Student
+                </button>
+
+                <a
+                    href="/students"
+                    class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-6 py-3 rounded-lg text-center font-medium"
+                >
+                    Cancel
+                </a>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+
+<!-- JavaScript -->
+<script>
+
+    const studentForm = document.getElementById("studentForm");
+
+    studentForm.addEventListener("submit", async function(e) {
+
+        e.preventDefault();
+
+        const submitButton = document.getElementById("submitButton");
+        const message = document.getElementById("message");
+
+        const student = {
+            name: document.getElementById("name").value.trim(),
+            phone: document.getElementById("phone").value.trim(),
+            class: document.getElementById("class").value.trim(),
+            school: document.getElementById("school").value.trim(),
+            subject: document.getElementById("subject").value.trim(),
+            monthly_fee: Number(document.getElementById("monthly_fee").value),
+            joining_date: document.getElementById("joining_date").value,
+            status: document.getElementById("status").value
+        };
+
+        submitButton.disabled = true;
+        submitButton.textContent = "Saving...";
+
+        message.textContent = "";
+
+        try {
+
+            const response = await fetch("/api/students", {
+
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify(student)
+
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || "Failed to add student");
+            }
+
+            message.className = "mt-5 text-sm text-green-600";
+            message.textContent = "Student added successfully!";
+
+            studentForm.reset();
+
+            setTimeout(() => {
+                window.location.href = "/students";
+            }, 1000);
+
+        } catch (error) {
+
+            message.className = "mt-5 text-sm text-red-600";
+            message.textContent = error.message;
+
+        } finally {
+
+            submitButton.disabled = false;
+            submitButton.textContent = "Save Student";
+
+        }
+
+    });
+
+</script>
+
+{{end}}
