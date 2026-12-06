@@ -43,27 +43,31 @@
 
             <nav class="flex-1 p-4 space-y-2">
 
-                <a href="/" class="block px-4 py-3 rounded-lg bg-blue-600">
-                    Dashboard
-                </a>
+    <a href="/" class="block px-4 py-3 rounded-lg bg-blue-600">
+        Dashboard
+    </a>
 
-                <a href="/students" class="block px-4 py-3 rounded-lg hover:bg-slate-700">
-                    Students
-                </a>
+    <a href="/students" class="block px-4 py-3 rounded-lg hover:bg-slate-700">
+        Students
+    </a>
 
-                <a href="/students/add" class="block px-4 py-3 rounded-lg hover:bg-slate-700">
-                    Add Student
-                </a>
+    <a href="/students/add" class="block px-4 py-3 rounded-lg hover:bg-slate-700">
+        Add Student
+    </a>
 
-                <a href="/payments" class="block px-4 py-3 rounded-lg hover:bg-slate-700">
-                    Payments
-                </a>
+    <a href="/payments" class="block px-4 py-3 rounded-lg hover:bg-slate-700">
+        Payments
+    </a>
 
-                <a href="/reports" class="block px-4 py-3 rounded-lg hover:bg-slate-700">
-                    Reports
-                </a>
+    <a href="/dues" class="block px-4 py-3 rounded-lg hover:bg-slate-700">
+        Monthly Dues
+    </a>
 
-            </nav>
+    <a href="/reports" class="block px-4 py-3 rounded-lg hover:bg-slate-700">
+        Reports
+    </a>
+
+</nav>
 
             <div class="p-4 border-t border-slate-700">
                 <p class="text-sm text-slate-400">
@@ -101,7 +105,7 @@
             </header>
 
                 <!-- Page Content -->
-                 <section class="p-6">
+<section class="p-6">
     {{if eq .Page "Dashboard"}}
         {{template "dashboard-content" .}}
     {{else if eq .Page "Students"}}
@@ -110,6 +114,8 @@
         {{template "add-student-content" .}}
     {{else if eq .Page "Payments"}}
         {{template "payments-content" .}}
+    {{else if eq .Page "Monthly Dues"}}
+        {{template "dues-content" .}}
     {{else if eq .Page "Edit Student"}}
         {{template "edit-student-content" .}}
     {{else if eq .Page "Student Details"}}
