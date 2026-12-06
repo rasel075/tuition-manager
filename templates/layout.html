@@ -101,7 +101,7 @@
             </header>
 
                 <!-- Page Content -->
-<section class="p-6">
+                 <section class="p-6">
     {{if eq .Page "Dashboard"}}
         {{template "dashboard-content" .}}
     {{else if eq .Page "Students"}}
@@ -110,6 +110,8 @@
         {{template "add-student-content" .}}
     {{else if eq .Page "Payments"}}
         {{template "payments-content" .}}
+    {{else if eq .Page "Edit Student"}}
+        {{template "edit-student-content" .}}
     {{end}}
 </section>
 
