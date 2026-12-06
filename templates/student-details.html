@@ -1,0 +1,122 @@
+
+{{define "student-details-content"}}
+
+<div class="max-w-5xl mx-auto">
+
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-800">Student Details</h2>
+            <p class="text-gray-500 mt-1">Complete student information and payment history</p>
+        </div>
+
+        <a href="/students"
+           class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg">
+            Back to Students
+        </a>
+    </div>
+
+    <!-- Student Information -->
+    <div class="bg-white rounded-xl shadow-sm p-6 mb-6">
+
+        <div class="flex items-center justify-between mb-5">
+            <h3 class="text-lg font-semibold text-gray-800">Personal Information</h3>
+
+            <a href="/students/edit/{{.Student.ID}}"
+               class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm">
+                Edit Student
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+            <div>
+                <p class="text-sm text-gray-500">Student Name</p>
+                <p class="font-medium text-gray-800">{{.Student.Name}}</p>
+            </div>
+
+            <div>
+                <p class="text-sm text-gray-500">Phone Number</p>
+                <p class="font-medium text-gray-800">{{.Student.Phone}}</p>
+            </div>
+
+            <div>
+                <p class="text-sm text-gray-500">Class</p>
+                <p class="font-medium text-gray-800">{{.Student.Class}}</p>
+            </div>
+
+            <div>
+                <p class="text-sm text-gray-500">School</p>
+                <p class="font-medium text-gray-800">{{.Student.School}}</p>
+            </div>
+
+            <div>
+                <p class="text-sm text-gray-500">Subject</p>
+                <p class="font-medium text-gray-800">{{.Student.Subject}}</p>
+            </div>
+
+            <div>
+                <p class="text-sm text-gray-500">Monthly Fee</p>
+                <p class="font-medium text-gray-800">৳{{.Student.MonthlyFee}}</p>
+            </div>
+
+            <div>
+                <p class="text-sm text-gray-500">Joining Date</p>
+                <p class="font-medium text-gray-800">{{.Student.JoiningDate}}</p>
+            </div>
+
+            <div>
+                <p class="text-sm text-gray-500">Status</p>
+                {{if eq .Student.Status "active"}}
+                    <span class="text-green-600 font-medium">Active</span>
+                {{else}}
+                    <span class="text-red-600 font-medium">Inactive</span>
+                {{end}}
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Payment History -->
+    <div class="bg-white rounded-xl shadow-sm p-6">
+
+        <h3 class="text-lg font-semibold text-gray-800 mb-5">Payment History</h3>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left">
+
+                <thead>
+                    <tr class="border-b text-gray-500 text-sm">
+                        <th class="py-3">Payment Date</th>
+                        <th class="py-3">Month</th>
+                        <th class="py-3">Year</th>
+                        <th class="py-3">Amount</th>
+                        <th class="py-3">Note</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {{range .Payments}}
+                    <tr class="border-b last:border-0">
+                        <td class="py-3">{{.PaymentDate}}</td>
+                        <td class="py-3">{{.Month}}</td>
+                        <td class="py-3">{{.Year}}</td>
+                        <td class="py-3 font-medium">৳{{.Amount}}</td>
+                        <td class="py-3">{{.Note}}</td>
+                    </tr>
+                    {{else}}
+                    <tr>
+                        <td colspan="5" class="py-6 text-center text-gray-500">
+                            No payment records found.
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+
+</div>
+
+{{end}}
