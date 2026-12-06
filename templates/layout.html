@@ -100,10 +100,18 @@
 
             </header>
 
-            <!-- Page Content -->
-            <section class="p-6">
-                {{template "content" .}}
-            </section>
+                <!-- Page Content -->
+<section class="p-6">
+    {{if eq .Page "Dashboard"}}
+        {{template "dashboard-content" .}}
+    {{else if eq .Page "Students"}}
+        {{template "students-content" .}}
+    {{else if eq .Page "Add Student"}}
+        {{template "add-student-content" .}}
+    {{else if eq .Page "Payments"}}
+        {{template "payments-content" .}}
+    {{end}}
+</section>
 
         </main>
 
