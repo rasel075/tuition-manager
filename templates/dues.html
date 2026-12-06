@@ -1,0 +1,125 @@
+
+{{define "dues-content"}}
+<div class="space-y-6">
+
+    <!-- Page Header -->
+    <div>
+        <h1 class="text-2xl font-bold text-slate-800">
+            Monthly Due Management
+        </h1>
+        <p class="text-slate-500 mt-1">
+            {{.Month}} {{.Year}} - Student fee collection overview
+        </p>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+            <p class="text-sm text-slate-500">Total Monthly Fee</p>
+            <h2 class="text-2xl font-bold text-slate-800 mt-2">
+                ৳{{.TotalFee}}
+            </h2>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+            <p class="text-sm text-slate-500">Total Collected</p>
+            <h2 class="text-2xl font-bold text-green-600 mt-2">
+                ৳{{.TotalPaid}}
+            </h2>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+            <p class="text-sm text-slate-500">Total Due</p>
+            <h2 class="text-2xl font-bold text-red-600 mt-2">
+                ৳{{.TotalDue}}
+            </h2>
+        </div>
+
+    </div>
+
+    <!-- Students Due Table -->
+    <div class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+
+        <div class="p-6 border-b border-slate-100">
+            <h2 class="text-lg font-semibold text-slate-800">
+                Student Fee Details
+            </h2>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left">
+
+                <thead class="bg-slate-50 text-slate-600 text-sm">
+                    <tr>
+                        <th class="px-6 py-4">ID</th>
+                        <th class="px-6 py-4">Student Name</th>
+                        <th class="px-6 py-4">Phone</th>
+                        <th class="px-6 py-4">Class</th>
+                        <th class="px-6 py-4">Monthly Fee</th>
+                        <th class="px-6 py-4">Paid</th>
+                        <th class="px-6 py-4">Due</th>
+                        <th class="px-6 py-4">Status</th>
+                    </tr>
+                </thead>
+
+                <tbody class="divide-y divide-slate-100 text-sm">
+
+                    {{range .Students}}
+                    <tr class="hover:bg-slate-50">
+
+                        <td class="px-6 py-4">{{.ID}}</td>
+
+                        <td class="px-6 py-4 font-medium text-slate-800">
+                            {{.Name}}
+                        </td>
+
+                        <td class="px-6 py-4">{{.Phone}}</td>
+
+                        <td class="px-6 py-4">{{.Class}}</td>
+
+                        <td class="px-6 py-4">
+                            ৳{{.MonthlyFee}}
+                        </td>
+
+                        <td class="px-6 py-4 text-green-600 font-medium">
+                            ৳{{.PaidAmount}}
+                        </td>
+
+                        <td class="px-6 py-4 text-red-600 font-medium">
+                            ৳{{.DueAmount}}
+                        </td>
+
+                        <td class="px-6 py-4">
+                            {{if eq .Status "Paid"}}
+                                <span class="px-3 py-1 rounded-full text-xs bg-green-100 text-green-700">
+                                    Paid
+                                </span>
+                            {{else if eq .Status "Partial"}}
+                                <span class="px-3 py-1 rounded-full text-xs bg-yellow-100 text-yellow-700">
+                                    Partial
+                                </span>
+                            {{else}}
+                                <span class="px-3 py-1 rounded-full text-xs bg-red-100 text-red-700">
+                                    Unpaid
+                                </span>
+                            {{end}}
+                        </td>
+
+                    </tr>
+                    {{else}}
+                    <tr>
+                        <td colspan="8" class="px-6 py-10 text-center text-slate-500">
+                            No active students found.
+                        </td>
+                    </tr>
+                    {{end}}
+
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+</div>
+{{end}}
