@@ -2,39 +2,29 @@
 package main
 
 import (
-    "database/sql"
     "log"
-    "net/http"
 
     "github.com/gin-gonic/gin"
-    _ "modernc.org/sqlite"
+
+    "tuition-manager/database"
 )
 
 func main() {
-    // Connect to SQLite database
-    db, err := sql.Open("sqlite", "./tuition.db")
-    if err != nil {
-        log.Fatal(err)
-    }
+
+    // Initialize Database
+    db := database.InitDB()
     defer db.Close()
-
-    // Check database connection
-    if err := db.Ping(); err != nil {
-        log.Fatal(err)
-    }
-
-    log.Println("Database connected successfully!")
 
     // Initialize Gin
     router := gin.Default()
 
-    // Home route
     router.GET("/", func(c *gin.Context) {
-        c.String(http.StatusOK, "Welcome to Tuition Manager!")
+        c.JSON(200, gin.H{
+            "message": "Welcome to Tuition Manager API",
+        })
     })
 
-    // Start server
-    log.Println("Server running at http://localhost:8080")
+    log.Println("Server running on http://localhost:8080")
 
     if err := router.Run(":8080"); err != nil {
         log.Fatal(err)
