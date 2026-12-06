@@ -220,6 +220,7 @@
                     <th class="px-6 py-4">Month</th>
                     <th class="px-6 py-4">Note</th>
                     <th class="px-6 py-4">Action</th>
+
                 </tr>
             </thead>
 
@@ -254,12 +255,22 @@
                     </td>
 
                     <td class="px-6 py-4">
-                        <button
-                            type="button"
-                            data-id="{{.ID}}"
-                            class="delete-payment-btn text-red-500 hover:underline text-sm">
-                            Delete
-                        </button>
+                        <div class="flex items-center gap-3">
+
+                            <a href="/payments/{{.ID}}/receipt"
+                              target="_blank"
+                              class="text-blue-600 hover:underline text-sm">
+                              View Receipt
+                           </a>
+
+                           <button
+                              type="button"
+                              data-id="{{.ID}}"
+                              class="delete-payment-btn text-red-500 hover:underline text-sm">
+                              Delete
+                           </button>
+
+                       </div>
                     </td>
 
                 </tr>
