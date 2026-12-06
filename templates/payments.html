@@ -197,27 +197,21 @@
 
 </div>
 
+
 <!-- Payment History -->
 <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
 
     <div class="p-6 border-b border-slate-200">
-
-        <h3 class="text-lg font-semibold">
-            Payment History
-        </h3>
-
+        <h3 class="text-lg font-semibold">Payment History</h3>
         <p class="text-sm text-slate-500 mt-1">
             All recorded student payments.
         </p>
-
     </div>
 
     <div class="overflow-x-auto">
-
         <table class="w-full text-left">
 
             <thead class="bg-slate-50 text-slate-500 text-sm">
-
                 <tr>
                     <th class="px-6 py-4">Payment ID</th>
                     <th class="px-6 py-4">Student ID</th>
@@ -225,8 +219,8 @@
                     <th class="px-6 py-4">Payment Date</th>
                     <th class="px-6 py-4">Month</th>
                     <th class="px-6 py-4">Note</th>
+                    <th class="px-6 py-4">Action</th>
                 </tr>
-
             </thead>
 
             <tbody class="divide-y divide-slate-100">
@@ -259,12 +253,21 @@
                         {{.Note}}
                     </td>
 
+                    <td class="px-6 py-4">
+                        <button
+                            type="button"
+                            data-id="{{.ID}}"
+                            class="delete-payment-btn text-red-500 hover:underline text-sm">
+                            Delete
+                        </button>
+                    </td>
+
                 </tr>
 
                 {{else}}
 
                 <tr>
-                    <td colspan="6"
+                    <td colspan="7"
                         class="px-6 py-10 text-center text-slate-400">
                         No payments recorded yet.
                     </td>
@@ -273,12 +276,10 @@
                 {{end}}
 
             </tbody>
-
         </table>
-
     </div>
-
 </div>
+
 
 <!-- JavaScript -->
 <script>
@@ -356,6 +357,45 @@
         }
 
     });
+
+</script>
+
+<!-- Delete Payment Script -->
+<script>
+document.querySelectorAll(".delete-payment-btn").forEach(button => {
+    button.addEventListener("click", async function() {
+
+        const id = this.dataset.id;
+
+        const confirmDelete = confirm(
+            "Are you sure you want to delete this payment?"
+        );
+
+        if (!confirmDelete) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/payments/${id}`, {
+                method: "DELETE"
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                alert(result.error || "Failed to delete payment.");
+                return;
+            }
+
+            alert("Payment deleted successfully!");
+
+            window.location.reload();
+
+        } catch (error) {
+            alert("Server connection failed.");
+        }
+    });
+});
 
 </script>
 
