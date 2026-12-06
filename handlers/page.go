@@ -18,23 +18,37 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 	// Dashboard page
 	router.GET("/", Dashboard(db))
 
-	// Students page
+		// Students page
 	router.GET("/students", func(c *gin.Context) {
 		search := c.Query("search")
+		status := c.Query("status")
+
 		searchValue := "%" + search + "%"
 
-		rows, err := db.Query(`
+		query := `
 			SELECT id, name, phone, class, school,
 			       subject, monthly_fee, joining_date, status
 			FROM students
-			WHERE name LIKE ? OR phone LIKE ?
-			ORDER BY id DESC
-		`, searchValue, searchValue)
+			WHERE (name LIKE ? OR phone LIKE ?)
+		`
 
+		args := []interface{}{searchValue, searchValue}
+
+		// Filter by student status
+		if status == "active" || status == "inactive" {
+			query += " AND status = ?"
+			args = append(args, status)
+		}
+
+		query += " ORDER BY id DESC"
+
+		rows, err := db.Query(query, args...)
 		if err != nil {
 			c.String(http.StatusInternalServerError, "Failed to load students")
 			return
 		}
+
+		
 		defer rows.Close()
 
 		students := []models.Student{}
@@ -87,14 +101,16 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		}
 
 		c.HTML(http.StatusOK, "layout", gin.H{
-			"Title":            "Students",
-			"Page":             "Students",
-			"Students":         students,
-			"Search":           search,
-			"TotalStudents":    totalStudents,
-			"ActiveStudents":   activeStudents,
-			"InactiveStudents": inactiveStudents,
-		})
+   		"Title":            "Students",
+   		"Page":             "Students",
+  		"Students":         students,
+  		"Search":           search,
+  		"Status":           status,
+    	"TotalStudents":    totalStudents,
+    	"ActiveStudents":   activeStudents,
+    	"InactiveStudents": inactiveStudents,
+})
+
 	})
 
 	// Add student page
