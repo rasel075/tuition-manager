@@ -1,0 +1,209 @@
+
+{{define "content"}}
+
+<!-- Dashboard Heading -->
+<div class="mb-8">
+    <h2 class="text-2xl font-bold text-slate-800">
+        Dashboard Overview
+    </h2>
+    <p class="text-slate-500 mt-1">
+        Monitor your students and tuition payments.
+    </p>
+</div>
+
+<!-- Statistics Cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6">
+
+    <!-- Total Students -->
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-sm text-slate-500">Total Students</p>
+        <h3 class="text-3xl font-bold mt-3">
+            {{.TotalStudents}}
+        </h3>
+        <p class="text-sm text-blue-600 mt-2">
+            Registered Students
+        </p>
+    </div>
+
+    <!-- Monthly Income -->
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-sm text-slate-500">Monthly Income</p>
+        <h3 class="text-3xl font-bold mt-3">
+            ৳{{.MonthlyIncome}}
+        </h3>
+        <p class="text-sm text-green-600 mt-2">
+            Current Month Collection
+        </p>
+    </div>
+
+    <!-- Paid Students -->
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-sm text-slate-500">Paid Students</p>
+        <h3 class="text-3xl font-bold mt-3">
+            {{.PaidStudents}}
+        </h3>
+        <p class="text-sm text-green-600 mt-2">
+            Current Month
+        </p>
+    </div>
+
+    <!-- Total Due -->
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+        <p class="text-sm text-slate-500">Total Due</p>
+        <h3 class="text-3xl font-bold mt-3">
+            ৳{{.TotalDue}}
+        </h3>
+        <p class="text-sm text-red-500 mt-2">
+            Outstanding Amount
+        </p>
+    </div>
+
+</div>
+
+<!-- Recent Students -->
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 mt-8">
+
+    <div class="p-6 border-b border-slate-200 flex justify-between items-center">
+        <h3 class="text-lg font-semibold">
+            Recent Students
+        </h3>
+
+        <a href="/students"
+           class="text-sm text-blue-600 hover:underline">
+            View All
+        </a>
+    </div>
+
+    <div class="overflow-x-auto">
+
+        <table class="w-full text-left">
+
+            <thead class="bg-slate-50 text-slate-500 text-sm">
+                <tr>
+                    <th class="px-6 py-4">Name</th>
+                    <th class="px-6 py-4">Class</th>
+                    <th class="px-6 py-4">Phone</th>
+                    <th class="px-6 py-4">Monthly Fee</th>
+                    <th class="px-6 py-4">Status</th>
+                </tr>
+            </thead>
+
+            <tbody class="divide-y divide-slate-100">
+
+                {{range .RecentStudents}}
+
+                <tr class="hover:bg-slate-50">
+
+                    <td class="px-6 py-4 font-medium">
+                        {{.Name}}
+                    </td>
+
+                    <td class="px-6 py-4 text-slate-600">
+                        {{.Class}}
+                    </td>
+
+                    <td class="px-6 py-4 text-slate-600">
+                        {{.Phone}}
+                    </td>
+
+                    <td class="px-6 py-4">
+                        ৳{{.MonthlyFee}}
+                    </td>
+
+                    <td class="px-6 py-4">
+                        {{if eq .Status "active"}}
+                        <span class="px-3 py-1 text-xs rounded-full bg-green-100 text-green-700">
+                            Active
+                        </span>
+                        {{else}}
+                        <span class="px-3 py-1 text-xs rounded-full bg-red-100 text-red-700">
+                            Inactive
+                        </span>
+                        {{end}}
+                    </td>
+
+                </tr>
+
+                {{else}}
+
+                <tr>
+                    <td colspan="5" class="px-6 py-8 text-center text-slate-400">
+                        No students found.
+                    </td>
+                </tr>
+
+                {{end}}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+<!-- Recent Payments -->
+<div class="bg-white rounded-xl shadow-sm border border-slate-200 mt-8">
+
+    <div class="p-6 border-b border-slate-200">
+        <h3 class="text-lg font-semibold">
+            Recent Payments
+        </h3>
+    </div>
+
+    <div class="overflow-x-auto">
+
+        <table class="w-full text-left">
+
+            <thead class="bg-slate-50 text-slate-500 text-sm">
+                <tr>
+                    <th class="px-6 py-4">Student ID</th>
+                    <th class="px-6 py-4">Amount</th>
+                    <th class="px-6 py-4">Payment Date</th>
+                    <th class="px-6 py-4">Month</th>
+                </tr>
+            </thead>
+
+            <tbody class="divide-y divide-slate-100">
+
+                {{range .RecentPayments}}
+
+                <tr class="hover:bg-slate-50">
+
+                    <td class="px-6 py-4">
+                        {{.StudentID}}
+                    </td>
+
+                    <td class="px-6 py-4 font-medium text-green-600">
+                        ৳{{.Amount}}
+                    </td>
+
+                    <td class="px-6 py-4 text-slate-600">
+                        {{.PaymentDate}}
+                    </td>
+
+                    <td class="px-6 py-4 text-slate-600">
+                        {{.Month}}/{{.Year}}
+                    </td>
+
+                </tr>
+
+                {{else}}
+
+                <tr>
+                    <td colspan="4" class="px-6 py-8 text-center text-slate-400">
+                        No payments found.
+                    </td>
+                </tr>
+
+                {{end}}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+{{end}}
