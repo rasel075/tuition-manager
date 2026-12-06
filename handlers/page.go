@@ -4,6 +4,7 @@ package handlers
 import (
 	"database/sql"
 	"net/http"
+	"strconv"
 	"time"
 
 	"tuition-manager/models"
@@ -20,18 +21,16 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 	// Students page
 	router.GET("/students", func(c *gin.Context) {
 		search := c.Query("search")
+		searchValue := "%" + search + "%"
 
-		query := `
+		rows, err := db.Query(`
 			SELECT id, name, phone, class, school,
 			       subject, monthly_fee, joining_date, status
 			FROM students
 			WHERE name LIKE ? OR phone LIKE ?
 			ORDER BY id DESC
-		`
+		`, searchValue, searchValue)
 
-		searchValue := "%" + search + "%"
-
-		rows, err := db.Query(query, searchValue, searchValue)
 		if err != nil {
 			c.String(http.StatusInternalServerError, "Failed to load students")
 			return
@@ -73,10 +72,14 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		err = db.QueryRow(`
 			SELECT
 				COUNT(*),
-				SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END),
-				SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END)
+				COALESCE(SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END), 0),
+				COALESCE(SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END), 0)
 			FROM students
-		`).Scan(&totalStudents, &activeStudents, &inactiveStudents)
+		`).Scan(
+			&totalStudents,
+			&activeStudents,
+			&inactiveStudents,
+		)
 
 		if err != nil {
 			c.String(http.StatusInternalServerError, "Failed to load student statistics")
@@ -102,6 +105,51 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		})
 	})
 
+	// Edit student page
+	router.GET("/students/edit/:id", func(c *gin.Context) {
+		id, err := strconv.Atoi(c.Param("id"))
+
+		if err != nil || id <= 0 {
+			c.String(http.StatusBadRequest, "Invalid student ID")
+			return
+		}
+
+		var student models.Student
+
+		err = db.QueryRow(`
+			SELECT id, name, phone, class, school,
+			       subject, monthly_fee, joining_date, status
+			FROM students
+			WHERE id = ?
+		`, id).Scan(
+			&student.ID,
+			&student.Name,
+			&student.Phone,
+			&student.Class,
+			&student.School,
+			&student.Subject,
+			&student.MonthlyFee,
+			&student.JoiningDate,
+			&student.Status,
+		)
+
+		if err == sql.ErrNoRows {
+			c.String(http.StatusNotFound, "Student not found")
+			return
+		}
+
+		if err != nil {
+			c.String(http.StatusInternalServerError, "Failed to load student")
+			return
+		}
+
+		c.HTML(http.StatusOK, "layout", gin.H{
+			"Title":   "Edit Student",
+			"Page":    "Edit Student",
+			"Student": student,
+		})
+	})
+
 	// Payments page
 	router.GET("/payments", func(c *gin.Context) {
 		currentTime := time.Now()
@@ -112,7 +160,7 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			SELECT
 				p.id, p.student_id, p.amount, p.payment_date,
 				p.month, p.year, p.note,
-				s.name
+				COALESCE(s.name, 'Unknown')
 			FROM payments p
 			LEFT JOIN students s ON p.student_id = s.id
 			ORDER BY p.id DESC
@@ -227,12 +275,12 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		}
 
 		c.HTML(http.StatusOK, "layout", gin.H{
-			"Title":            "Payments",
-			"Page":             "Payments",
-			"Payments":         payments,
-			"Students":         students,
-			"TotalPayments":    totalPayments,
-			"TotalCollection":  totalCollection,
+			"Title":             "Payments",
+			"Page":              "Payments",
+			"Payments":          payments,
+			"Students":          students,
+			"TotalPayments":     totalPayments,
+			"TotalCollection":   totalCollection,
 			"MonthlyCollection": monthlyCollection,
 		})
 	})
