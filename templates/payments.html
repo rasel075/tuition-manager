@@ -1,0 +1,362 @@
+
+{{define "content"}}
+
+<!-- Page Heading -->
+<div class="flex flex-col sm:flex-row justify-between sm:items-center gap-4 mb-8">
+
+    <div>
+        <h2 class="text-2xl font-bold text-slate-800">
+            Payments
+        </h2>
+
+        <p class="text-slate-500 mt-1">
+            Manage student payments and payment history.
+        </p>
+    </div>
+
+    <button
+        type="button"
+        onclick="openPaymentForm()"
+        class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-lg text-sm font-medium">
+        + Record Payment
+    </button>
+
+</div>
+
+<!-- Payment Statistics -->
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-6">
+
+    <div class="bg-white p-5 rounded-xl border border-slate-200">
+        <p class="text-sm text-slate-500">Total Payments</p>
+        <h3 class="text-2xl font-bold mt-2">
+            {{.TotalPayments}}
+        </h3>
+    </div>
+
+    <div class="bg-white p-5 rounded-xl border border-slate-200">
+        <p class="text-sm text-slate-500">Total Collection</p>
+        <h3 class="text-2xl font-bold text-green-600 mt-2">
+            ৳{{.TotalCollection}}
+        </h3>
+    </div>
+
+    <div class="bg-white p-5 rounded-xl border border-slate-200">
+        <p class="text-sm text-slate-500">Current Month Collection</p>
+        <h3 class="text-2xl font-bold text-blue-600 mt-2">
+            ৳{{.MonthlyCollection}}
+        </h3>
+    </div>
+
+</div>
+
+<!-- Record Payment Form -->
+<div id="paymentForm"
+     class="hidden bg-white rounded-xl border border-slate-200 shadow-sm p-6 mb-8">
+
+    <div class="flex justify-between items-center mb-6">
+
+        <h3 class="text-lg font-semibold">
+            Record New Payment
+        </h3>
+
+        <button
+            type="button"
+            onclick="closePaymentForm()"
+            class="text-slate-500 hover:text-red-500 text-xl">
+            &times;
+        </button>
+
+    </div>
+
+    <form id="paymentFormElement">
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+            <!-- Student ID -->
+            <div>
+                <label class="block text-sm font-medium mb-2">
+                    Student ID *
+                </label>
+
+                <input
+                    type="number"
+                    id="student_id"
+                    min="1"
+                    required
+                    placeholder="Enter student ID"
+                    class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <!-- Amount -->
+            <div>
+                <label class="block text-sm font-medium mb-2">
+                    Payment Amount (৳) *
+                </label>
+
+                <input
+                    type="number"
+                    id="amount"
+                    min="1"
+                    required
+                    placeholder="Enter amount"
+                    class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <!-- Payment Date -->
+            <div>
+                <label class="block text-sm font-medium mb-2">
+                    Payment Date *
+                </label>
+
+                <input
+                    type="date"
+                    id="payment_date"
+                    required
+                    class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <!-- Month -->
+            <div>
+                <label class="block text-sm font-medium mb-2">
+                    Payment Month *
+                </label>
+
+                <select
+                    id="month"
+                    required
+                    class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500">
+
+                    <option value="">Select Month</option>
+                    <option value="1">January</option>
+                    <option value="2">February</option>
+                    <option value="3">March</option>
+                    <option value="4">April</option>
+                    <option value="5">May</option>
+                    <option value="6">June</option>
+                    <option value="7">July</option>
+                    <option value="8">August</option>
+                    <option value="9">September</option>
+                    <option value="10">October</option>
+                    <option value="11">November</option>
+                    <option value="12">December</option>
+
+                </select>
+            </div>
+
+            <!-- Year -->
+            <div>
+                <label class="block text-sm font-medium mb-2">
+                    Payment Year *
+                </label>
+
+                <input
+                    type="number"
+                    id="year"
+                    min="2000"
+                    required
+                    placeholder="2026"
+                    class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <!-- Note -->
+            <div>
+                <label class="block text-sm font-medium mb-2">
+                    Note
+                </label>
+
+                <input
+                    type="text"
+                    id="note"
+                    placeholder="Optional note"
+                    class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+        </div>
+
+        <p id="paymentMessage" class="mt-5 text-sm"></p>
+
+        <div class="flex gap-3 mt-6">
+
+            <button
+                type="submit"
+                id="paymentSubmitButton"
+                class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium">
+                Save Payment
+            </button>
+
+            <button
+                type="button"
+                onclick="closePaymentForm()"
+                class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-6 py-3 rounded-lg font-medium">
+                Cancel
+            </button>
+
+        </div>
+
+    </form>
+
+</div>
+
+<!-- Payment History -->
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm">
+
+    <div class="p-6 border-b border-slate-200">
+
+        <h3 class="text-lg font-semibold">
+            Payment History
+        </h3>
+
+        <p class="text-sm text-slate-500 mt-1">
+            All recorded student payments.
+        </p>
+
+    </div>
+
+    <div class="overflow-x-auto">
+
+        <table class="w-full text-left">
+
+            <thead class="bg-slate-50 text-slate-500 text-sm">
+
+                <tr>
+                    <th class="px-6 py-4">Payment ID</th>
+                    <th class="px-6 py-4">Student ID</th>
+                    <th class="px-6 py-4">Amount</th>
+                    <th class="px-6 py-4">Payment Date</th>
+                    <th class="px-6 py-4">Month</th>
+                    <th class="px-6 py-4">Note</th>
+                </tr>
+
+            </thead>
+
+            <tbody class="divide-y divide-slate-100">
+
+                {{range .Payments}}
+
+                <tr class="hover:bg-slate-50">
+
+                    <td class="px-6 py-4 text-slate-500">
+                        {{.ID}}
+                    </td>
+
+                    <td class="px-6 py-4">
+                        {{.StudentID}}
+                    </td>
+
+                    <td class="px-6 py-4 font-medium text-green-600">
+                        ৳{{.Amount}}
+                    </td>
+
+                    <td class="px-6 py-4 text-slate-600">
+                        {{.PaymentDate}}
+                    </td>
+
+                    <td class="px-6 py-4 text-slate-600">
+                        {{.Month}}/{{.Year}}
+                    </td>
+
+                    <td class="px-6 py-4 text-slate-600">
+                        {{.Note}}
+                    </td>
+
+                </tr>
+
+                {{else}}
+
+                <tr>
+                    <td colspan="6"
+                        class="px-6 py-10 text-center text-slate-400">
+                        No payments recorded yet.
+                    </td>
+                </tr>
+
+                {{end}}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+<!-- JavaScript -->
+<script>
+
+    function openPaymentForm() {
+        document.getElementById("paymentForm").classList.remove("hidden");
+    }
+
+    function closePaymentForm() {
+        document.getElementById("paymentForm").classList.add("hidden");
+    }
+
+    const paymentFormElement = document.getElementById("paymentFormElement");
+
+    paymentFormElement.addEventListener("submit", async function(e) {
+
+        e.preventDefault();
+
+        const submitButton = document.getElementById("paymentSubmitButton");
+        const message = document.getElementById("paymentMessage");
+
+        const payment = {
+            student_id: Number(document.getElementById("student_id").value),
+            amount: Number(document.getElementById("amount").value),
+            payment_date: document.getElementById("payment_date").value,
+            month: Number(document.getElementById("month").value),
+            year: Number(document.getElementById("year").value),
+            note: document.getElementById("note").value.trim()
+        };
+
+        submitButton.disabled = true;
+        submitButton.textContent = "Saving...";
+
+        message.textContent = "";
+
+        try {
+
+            const response = await fetch("/api/payments", {
+
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify(payment)
+
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || "Failed to record payment");
+            }
+
+            message.className = "mt-5 text-sm text-green-600";
+            message.textContent = "Payment recorded successfully!";
+
+            paymentFormElement.reset();
+
+            setTimeout(() => {
+                window.location.reload();
+            }, 1000);
+
+        } catch (error) {
+
+            message.className = "mt-5 text-sm text-red-600";
+            message.textContent = error.message;
+
+        } finally {
+
+            submitButton.disabled = false;
+            submitButton.textContent = "Save Payment";
+
+        }
+
+    });
+
+</script>
+
+{{end}}
