@@ -2,50 +2,52 @@
 package main
 
 import (
-    "log"
+	"log"
 
-    "github.com/gin-gonic/gin"
+	"tuition-manager/database"
+	"tuition-manager/handlers"
 
-    "tuition-manager/database"
-    "tuition-manager/handlers"
+	"github.com/gin-gonic/gin"
 )
 
 func main() {
 
-    // Initialize Database
-    db := database.InitDB()
-    defer db.Close()
+	// Initialize Database
+	db := database.InitDB()
+	defer db.Close()
 
-    // Initialize Gin
-    router := gin.Default()
+	// Create Gin Router
+	router := gin.Default()
 
-    // Load HTML Templates
-    router.LoadHTMLGlob("templates/*.html")
+	// Load HTML Templates
+	router.LoadHTMLGlob("templates/*.html")
 
-    // Serve Static Files
-    router.Static("/static", "./static")
+	// Serve Static Files
+	router.Static("/static", "./static")
 
-    // Home Route (Temporary API Response)
-    router.GET("/", func(c *gin.Context) {
-        c.JSON(200, gin.H{
-            "message": "Welcome to Tuition Manager API",
-        })
-    })
+	// Register Website Pages
+	handlers.PageRoutes(router, db)
 
-    // Student API Routes
-    api := router.Group("/api")
-    {
-        api.POST("/students", handlers.CreateStudent(db))
-        api.GET("/students", handlers.GetStudents(db))
-        api.GET("/students/:id", handlers.GetStudent(db))
-        api.PUT("/students/:id", handlers.UpdateStudent(db))
-        api.DELETE("/students/:id", handlers.DeleteStudent(db))
-    }
+	// Register Student API Routes
+	api := router.Group("/api")
+	{
+		api.POST("/students", handlers.CreateStudent(db))
+		api.GET("/students", handlers.GetStudents(db))
+		api.GET("/students/:id", handlers.GetStudent(db))
+		api.PUT("/students/:id", handlers.UpdateStudent(db))
+		api.DELETE("/students/:id", handlers.DeleteStudent(db))
 
-    // Start Server
-    log.Println("Server running on http://localhost:8080")
+		// Payment API Routes
+		api.POST("/payments", handlers.CreatePayment(db))
+		api.GET("/payments", handlers.GetPayments(db))
+		api.GET("/payments/:id", handlers.GetPayment(db))
+		api.GET("/students/:id/payments", handlers.GetStudentPayments(db))
+	}
 
-    if err := router.Run(":8080"); err != nil {
-        log.Fatal(err)
-    }
+	// Start Server
+	log.Println("Tuition Manager server running at http://localhost:8080")
+
+	if err := router.Run(":8080"); err != nil {
+		log.Fatal("Failed to start server:", err)
+	}
 }
