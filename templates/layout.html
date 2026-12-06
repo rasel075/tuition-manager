@@ -112,6 +112,8 @@
         {{template "payments-content" .}}
     {{else if eq .Page "Edit Student"}}
         {{template "edit-student-content" .}}
+    {{else if eq .Page "Student Details"}}
+        {{template "student-details-content" .}}
     {{end}}
 </section>
 
