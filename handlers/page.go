@@ -158,6 +158,20 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			c.String(http.StatusBadRequest, "Invalid student ID")
 			return
 		}
+		    // Get payment summary
+    var totalPayments int
+    var totalPaid int
+
+    err = db.QueryRow(`
+        SELECT COUNT(*), COALESCE(SUM(amount), 0)
+        FROM payments
+        WHERE student_id = ?
+    `, id).Scan(&totalPayments, &totalPaid)
+
+    if err != nil {
+        c.String(http.StatusInternalServerError, "Failed to load payment summary")
+        return
+    }
 
 		// Get student information
 		var student models.Student
@@ -233,11 +247,13 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		}
 
 		c.HTML(http.StatusOK, "layout", gin.H{
-			"Title":    "Student Details",
-			"Page":     "Student Details",
-			"Student":  student,
-			"Payments": payments,
-		})
+    "Title":         "Student Details",
+    "Page":          "Student Details",
+    "Student":       student,
+    "Payments":      payments,
+    "TotalPayments": totalPayments,
+    "TotalPaid":     totalPaid,
+})
 	})
 
 	// Payments page
