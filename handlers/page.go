@@ -150,6 +150,96 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		})
 	})
 
+
+	// Student details page
+	router.GET("/students/:id", func(c *gin.Context) {
+		id, err := strconv.Atoi(c.Param("id"))
+		if err != nil || id <= 0 {
+			c.String(http.StatusBadRequest, "Invalid student ID")
+			return
+		}
+
+		// Get student information
+		var student models.Student
+
+		err = db.QueryRow(`
+			SELECT id, name, phone, class, school,
+			       subject, monthly_fee, joining_date, status
+			FROM students
+			WHERE id = ?
+		`, id).Scan(
+			&student.ID,
+			&student.Name,
+			&student.Phone,
+			&student.Class,
+			&student.School,
+			&student.Subject,
+			&student.MonthlyFee,
+			&student.JoiningDate,
+			&student.Status,
+		)
+
+		if err == sql.ErrNoRows {
+			c.String(http.StatusNotFound, "Student not found")
+			return
+		}
+
+		if err != nil {
+			c.String(http.StatusInternalServerError, "Failed to load student")
+			return
+		}
+
+		// Get student's payment history
+		rows, err := db.Query(`
+			SELECT id, student_id, amount, payment_date,
+			       month, year, note
+			FROM payments
+			WHERE student_id = ?
+			ORDER BY year DESC, month DESC, id DESC
+		`, id)
+
+		if err != nil {
+			c.String(http.StatusInternalServerError, "Failed to load payment history")
+			return
+		}
+		defer rows.Close()
+
+		payments := []models.Payment{}
+
+		for rows.Next() {
+			var payment models.Payment
+
+			err := rows.Scan(
+				&payment.ID,
+				&payment.StudentID,
+				&payment.Amount,
+				&payment.PaymentDate,
+				&payment.Month,
+				&payment.Year,
+				&payment.Note,
+			)
+
+			if err != nil {
+				c.String(http.StatusInternalServerError, "Failed to read payments")
+				return
+			}
+
+			payments = append(payments, payment)
+		}
+
+		if err := rows.Err(); err != nil {
+			c.String(http.StatusInternalServerError, "Failed to read payments")
+			return
+		}
+
+		c.HTML(http.StatusOK, "layout", gin.H{
+			"Title":    "Student Details",
+			"Page":     "Student Details",
+			"Student":  student,
+			"Payments": payments,
+		})
+	})
+
 	// Payments page
 	router.GET("/payments", func(c *gin.Context) {
 		currentTime := time.Now()
