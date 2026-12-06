@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+	"os"
+   "path/filepath"
 
 	"tuition-manager/models"
 
@@ -299,6 +301,288 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
         })
 	})
 
+
+// Monthly Due Management page
+router.GET("/dues", func(c *gin.Context) {
+    now := time.Now()
+
+    month := int(now.Month())
+    year := now.Year()
+
+    rows, err := db.Query(`
+        SELECT
+            s.id,
+            s.name,
+            s.phone,
+            s.class,
+            s.monthly_fee,
+            COALESCE(SUM(p.amount), 0) AS paid_amount
+        FROM students s
+        LEFT JOIN payments p
+            ON s.id = p.student_id
+            AND p.month = ?
+            AND p.year = ?
+        WHERE s.status = 'active'
+        GROUP BY
+            s.id,
+            s.name,
+            s.phone,
+            s.class,
+            s.monthly_fee
+        ORDER BY s.name ASC
+    `, month, year)
+
+    if err != nil {
+        c.String(http.StatusInternalServerError, "Failed to load monthly dues")
+        return
+    }
+
+    defer rows.Close()
+
+    type DueStudent struct {
+        ID         int
+        Name       string
+        Phone      string
+        Class      string
+        MonthlyFee int
+        PaidAmount int
+        DueAmount  int
+        Status     string
+    }
+
+    students := []DueStudent{}
+
+    var totalFee, totalPaid, totalDue int
+
+    for rows.Next() {
+        var student DueStudent
+
+        err := rows.Scan(
+            &student.ID,
+            &student.Name,
+            &student.Phone,
+            &student.Class,
+            &student.MonthlyFee,
+            &student.PaidAmount,
+        )
+
+        if err != nil {
+            c.String(http.StatusInternalServerError, "Failed to read due records")
+            return
+        }
+
+        student.DueAmount = student.MonthlyFee - student.PaidAmount
+
+        if student.DueAmount < 0 {
+            student.DueAmount = 0
+        }
+
+        if student.DueAmount == 0 {
+            student.Status = "Paid"
+        } else if student.PaidAmount > 0 {
+            student.Status = "Partial"
+        } else {
+            student.Status = "Unpaid"
+        }
+
+        totalFee += student.MonthlyFee
+        totalPaid += student.PaidAmount
+        totalDue += student.DueAmount
+
+        students = append(students, student)
+    }
+
+    if err := rows.Err(); err != nil {
+        c.String(http.StatusInternalServerError, "Failed to process due records")
+        return
+    }
+
+    c.HTML(http.StatusOK, "layout", gin.H{
+        "Title":      "Monthly Dues",
+        "Page":       "Monthly Dues",
+        "Month":      now.Month().String(),
+        "Year":       year,
+        "Students":   students,
+        "TotalFee":   totalFee,
+        "TotalPaid":  totalPaid,
+        "TotalDue":   totalDue,
+    })
+})
+
+
+	// Payment Receipt page
+	router.GET("/payments/:id/receipt", func(c *gin.Context) {
+		id, err := strconv.Atoi(c.Param("id"))
+		if err != nil || id <= 0 {
+			c.String(http.StatusBadRequest, "Invalid payment ID")
+			return
+		}
+
+		var payment models.Payment
+		var studentName, studentPhone string
+
+		err = db.QueryRow(`
+			SELECT
+				p.id,
+				p.student_id,
+				p.amount,
+				p.payment_date,
+				p.month,
+				p.year,
+				p.note,
+				s.name,
+				s.phone
+			FROM payments p
+			JOIN students s ON s.id = p.student_id
+			WHERE p.id = ?
+		`, id).Scan(
+			&payment.ID,
+			&payment.StudentID,
+			&payment.Amount,
+			&payment.PaymentDate,
+			&payment.Month,
+			&payment.Year,
+			&payment.Note,
+			&studentName,
+			&studentPhone,
+		)
+
+		if err == sql.ErrNoRows {
+			c.String(http.StatusNotFound, "Payment not found")
+			return
+		}
+
+		if err != nil {
+			c.String(http.StatusInternalServerError, "Failed to load payment receipt")
+			return
+		}
+
+		c.HTML(http.StatusOK, "layout", gin.H{
+			"Title":        "Payment Receipt",
+			"Page":         "Payment Receipt",
+			"Payment":      payment,
+			"StudentName":  studentName,
+			"StudentPhone": studentPhone,
+		})
+	})
+
+	// Reports & Analytics page
+	router.GET("/reports", func(c *gin.Context) {
+
+		type MonthlyReport struct {
+			Month      string
+			Year       int
+			Total      int
+			PaymentCount int
+		}
+
+		var totalCollection int
+		var totalPayments int
+		var activeStudents int
+
+		// All-time collection and payment count
+		err := db.QueryRow(`
+			SELECT
+				COALESCE(SUM(amount), 0),
+				COUNT(*)
+			FROM payments
+		`).Scan(&totalCollection, &totalPayments)
+
+		if err != nil {
+			c.String(http.StatusInternalServerError, "Failed to load payment reports")
+			return
+		}
+
+		// Active student count
+		err = db.QueryRow(`
+			SELECT COUNT(*)
+			FROM students
+			WHERE status = 'active'
+		`).Scan(&activeStudents)
+
+		if err != nil {
+			c.String(http.StatusInternalServerError, "Failed to load student reports")
+			return
+		}
+
+		// Last 6 months collection report
+		now := time.Now()
+		monthlyReports := []MonthlyReport{}
+
+		for i := 5; i >= 0; i-- {
+			reportDate := time.Date(
+				now.Year(),
+				now.Month()-time.Month(i),
+				1, 0, 0, 0, 0, now.Location(),
+			)
+
+			month := int(reportDate.Month())
+			year := reportDate.Year()
+
+			var total int
+			var count int
+
+			err := db.QueryRow(`
+				SELECT
+					COALESCE(SUM(amount), 0),
+					COUNT(*)
+				FROM payments
+				WHERE month = ? AND year = ?
+			`, month, year).Scan(&total, &count)
+
+			if err != nil {
+				c.String(http.StatusInternalServerError, "Failed to load monthly reports")
+				return
+			}
+
+			monthlyReports = append(monthlyReports, MonthlyReport{
+				Month:        reportDate.Month().String(),
+				Year:         year,
+				Total:        total,
+				PaymentCount: count,
+			})
+		}
+
+		c.HTML(http.StatusOK, "layout", gin.H{
+			"Title":           "Reports & Analytics",
+			"Page":            "Reports",
+			"TotalCollection": totalCollection,
+			"TotalPayments":   totalPayments,
+			"ActiveStudents":  activeStudents,
+			"MonthlyReports":  monthlyReports,
+		})
+	})
+
+
+	// Database Backup
+	router.GET("/backup", func(c *gin.Context) {
+
+		// Create backup directory
+		backupDir := "backups"
+
+		err := os.MkdirAll(backupDir, 0755)
+		if err != nil {
+			c.String(http.StatusInternalServerError, "Failed to create backup directory")
+			return
+		}
+
+		// Generate backup filename
+		filename := "tuition_backup_" + time.Now().Format("20060102_150405") + ".db"
+
+		backupPath := filepath.Join(backupDir, filename)
+
+		// Create SQLite database snapshot
+		_, err = db.Exec("VACUUM INTO ?", backupPath)
+		if err != nil {
+			c.String(http.StatusInternalServerError, "Failed to create database backup")
+			return
+		}
+
+		// Download backup file
+		c.FileAttachment(backupPath, filename)
+	})
+
+	
 	// Payments page
 	router.GET("/payments", func(c *gin.Context) {
 		currentTime := time.Now()
