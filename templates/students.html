@@ -142,23 +142,28 @@
 
                     <td class="px-6 py-4">
 
-                        <div class="flex items-center gap-3">
+                       <div class="flex items-center gap-3">
 
-                            <a
-                                href="/students/edit/{{.ID}}"
-                                class="text-blue-600 hover:underline text-sm">
-                                Edit
-                            </a>
+    <a
+        href="/students/{{.ID}}"
+        class="text-green-600 hover:underline text-sm">
+        Details
+    </a>
 
-                            <button
-                                type="button"
-                                data-id="{{.ID}}"
-                                class="delete-btn text-red-500 hover:underline text-sm">
-                                Delete
-                            </button>
+    <a
+        href="/students/edit/{{.ID}}"
+        class="text-blue-600 hover:underline text-sm">
+        Edit
+    </a>
 
-                        </div>
+    <button
+        type="button"
+        data-id="{{.ID}}"
+        class="delete-btn text-red-500 hover:underline text-sm">
+        Delete
+    </button>
 
+</div>
                     </td>
 
                 </tr>
