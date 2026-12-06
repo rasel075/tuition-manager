@@ -66,6 +66,9 @@
     <a href="/reports" class="block px-4 py-3 rounded-lg hover:bg-slate-700">
         Reports
     </a>
+    <a href="/backup" class="block px-4 py-3 rounded-lg hover:bg-slate-700">
+    Database Backup
+    </a>
 
 </nav>
 
@@ -114,6 +117,8 @@
         {{template "add-student-content" .}}
     {{else if eq .Page "Payments"}}
         {{template "payments-content" .}}
+    {{else if eq .Page "Reports"}}
+        {{template "reports-content" .}}
     {{else if eq .Page "Payment Receipt"}}
         {{template "payment-receipt-content" .}}
     {{else if eq .Page "Monthly Dues"}}
