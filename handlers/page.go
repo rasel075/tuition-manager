@@ -242,18 +242,45 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		}
 
 		if err := rows.Err(); err != nil {
-			c.String(http.StatusInternalServerError, "Failed to read payments")
-			return
-		}
+            c.String(http.StatusInternalServerError, "Failed to read payments")
+            return
+        }
 
-		c.HTML(http.StatusOK, "layout", gin.H{
-    "Title":         "Student Details",
-    "Page":          "Student Details",
-    "Student":       student,
-    "Payments":      payments,
-    "TotalPayments": totalPayments,
-    "TotalPaid":     totalPaid,
-})
+        // Calculate current month due
+        currentTime := time.Now()
+        currentMonth := int(currentTime.Month())
+        currentYear := currentTime.Year()
+
+        var currentMonthPaid int
+
+        err = db.QueryRow(`
+            SELECT COALESCE(SUM(amount), 0)
+            FROM payments
+            WHERE student_id = ?
+            AND month = ?
+            AND year = ?
+        `, id, currentMonth, currentYear).Scan(&currentMonthPaid)
+
+        if err != nil {
+            c.String(http.StatusInternalServerError, "Failed to calculate current month payment")
+            return
+        }
+
+        currentMonthDue := student.MonthlyFee - currentMonthPaid
+
+        if currentMonthDue < 0 {
+            currentMonthDue = 0
+        }
+
+        c.HTML(http.StatusOK, "layout", gin.H{
+            "Title":           "Student Details",
+            "Page":            "Student Details",
+            "Student":         student,
+            "Payments":        payments,
+            "TotalPayments":   totalPayments,
+            "TotalPaid":       totalPaid,
+            "CurrentMonthDue": currentMonthDue,
+        })
 	})
 
 	// Payments page
