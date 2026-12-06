@@ -114,6 +114,8 @@
         {{template "add-student-content" .}}
     {{else if eq .Page "Payments"}}
         {{template "payments-content" .}}
+    {{else if eq .Page "Payment Receipt"}}
+        {{template "payment-receipt-content" .}}
     {{else if eq .Page "Monthly Dues"}}
         {{template "dues-content" .}}
     {{else if eq .Page "Edit Student"}}
