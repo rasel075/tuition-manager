@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"database/sql"
+	"encoding/csv"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -463,6 +464,169 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			"FeeLedger":           feeLedger,
 		})
 	})
+
+
+	// Export Monthly Dues as CSV
+	router.GET("/dues/export", func(c *gin.Context) {
+
+		now := time.Now()
+
+		month := int(now.Month())
+		year := now.Year()
+
+		// Get selected month
+		if monthParam := c.Query("month"); monthParam != "" {
+			selectedMonth, err := strconv.Atoi(monthParam)
+
+			if err != nil || selectedMonth < 1 || selectedMonth > 12 {
+				c.String(http.StatusBadRequest, "Invalid month")
+				return
+			}
+
+			month = selectedMonth
+		}
+
+		// Get selected year
+		if yearParam := c.Query("year"); yearParam != "" {
+			selectedYear, err := strconv.Atoi(yearParam)
+
+			if err != nil || selectedYear < 2000 || selectedYear > 2100 {
+				c.String(http.StatusBadRequest, "Invalid year")
+				return
+			}
+
+			year = selectedYear
+		}
+
+		// Get payment status
+		statusFilter := c.Query("status")
+
+		if statusFilter != "Paid" &&
+			statusFilter != "Partial" &&
+			statusFilter != "Unpaid" {
+			statusFilter = "All"
+		}
+
+		rows, err := db.Query(`
+			SELECT
+				s.id,
+				s.name,
+				s.phone,
+				s.class,
+				s.monthly_fee,
+				COALESCE(monthly_paid.paid_amount, 0)
+			FROM students s
+			LEFT JOIN (
+				SELECT
+					p.student_id,
+					pa.month,
+					pa.year,
+					SUM(pa.amount) AS paid_amount
+				FROM payment_allocations pa
+				JOIN payments p ON p.id = pa.payment_id
+				WHERE pa.month = ?
+				  AND pa.year = ?
+				GROUP BY p.student_id, pa.month, pa.year
+			) monthly_paid
+				ON monthly_paid.student_id = s.id
+			WHERE s.status = 'active'
+			ORDER BY s.name ASC
+		`, month, year)
+
+		if err != nil {
+			c.String(http.StatusInternalServerError, "Failed to load dues")
+			return
+		}
+		defer rows.Close()
+
+		// Prepare CSV response
+		filename := "monthly_dues_" +
+			strconv.Itoa(year) + "_" +
+			strconv.Itoa(month) + ".csv"
+
+		c.Header("Content-Type", "text/csv; charset=utf-8")
+		c.Header("Content-Disposition", "attachment; filename="+filename)
+
+		// UTF-8 BOM for Excel compatibility
+		c.Writer.Write([]byte{0xEF, 0xBB, 0xBF})
+
+		writer := csv.NewWriter(c.Writer)
+		defer writer.Flush()
+
+		// CSV Header
+		err = writer.Write([]string{
+			"Student ID",
+			"Student Name",
+			"Phone",
+			"Class",
+			"Monthly Fee",
+			"Paid Amount",
+			"Due Amount",
+			"Payment Status",
+		})
+
+		if err != nil {
+			return
+		}
+
+		for rows.Next() {
+			var id int
+			var name, phone, class string
+			var monthlyFee, paidAmount int
+
+			err := rows.Scan(
+				&id,
+				&name,
+				&phone,
+				&class,
+				&monthlyFee,
+				&paidAmount,
+			)
+
+			if err != nil {
+				return
+			}
+
+			dueAmount := monthlyFee - paidAmount
+
+			if dueAmount < 0 {
+				dueAmount = 0
+			}
+
+			status := "Unpaid"
+
+			if dueAmount == 0 {
+				status = "Paid"
+			} else if paidAmount > 0 {
+				status = "Partial"
+			}
+
+			// Apply status filter
+			if statusFilter != "All" && status != statusFilter {
+				continue
+			}
+
+			record := []string{
+				strconv.Itoa(id),
+				name,
+				phone,
+				class,
+				strconv.Itoa(monthlyFee),
+				strconv.Itoa(paidAmount),
+				strconv.Itoa(dueAmount),
+				status,
+			}
+
+			if err := writer.Write(record); err != nil {
+				return
+			}
+		}
+
+		if err := rows.Err(); err != nil {
+			return
+		}
+	})
+
 
 	// Monthly Due Management page
 	router.GET("/dues", func(c *gin.Context) {
