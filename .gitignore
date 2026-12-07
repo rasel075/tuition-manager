@@ -1,0 +1,17 @@
+
+# SQLite database
+*.db
+*.db-shm
+*.db-wal
+
+# Database backups
+backups/
+
+# Go build files
+*.exe
+*.test
+
+# Environment files
+.env
+.env.*
+!.env.example
