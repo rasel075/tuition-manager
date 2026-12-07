@@ -471,6 +471,30 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		month := int(now.Month())
 		year := now.Year()
 
+		// Get selected month
+		if monthParam := c.Query("month"); monthParam != "" {
+			selectedMonth, err := strconv.Atoi(monthParam)
+
+			if err != nil || selectedMonth < 1 || selectedMonth > 12 {
+				c.String(http.StatusBadRequest, "Invalid month")
+				return
+			}
+
+			month = selectedMonth
+		}
+
+		// Get selected year
+		if yearParam := c.Query("year"); yearParam != "" {
+			selectedYear, err := strconv.Atoi(yearParam)
+
+			if err != nil || selectedYear < 2000 || selectedYear > 2100 {
+				c.String(http.StatusBadRequest, "Invalid year")
+				return
+			}
+
+			year = selectedYear
+		}
+
 		rows, err := db.Query(`
     SELECT
         s.id,
@@ -565,7 +589,7 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		c.HTML(http.StatusOK, "layout", gin.H{
 			"Title":     "Monthly Dues",
 			"Page":      "Monthly Dues",
-			"Month":     now.Month().String(),
+			"Month":     time.Month(month).String(),
 			"Year":      year,
 			"Students":  students,
 			"TotalFee":  totalFee,
