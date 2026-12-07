@@ -465,7 +465,6 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		})
 	})
 
-
 	// Export Monthly Dues as CSV
 	router.GET("/dues/export", func(c *gin.Context) {
 
@@ -626,7 +625,6 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			return
 		}
 	})
-
 
 	// Monthly Due Management page
 	router.GET("/dues", func(c *gin.Context) {
