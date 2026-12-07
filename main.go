@@ -1,4 +1,3 @@
-
 package main
 
 import (
@@ -28,9 +27,10 @@ func main() {
 	// Register Website Pages
 	handlers.PageRoutes(router, db)
 
-	// Register Student API Routes
+	// Register API Routes
 	api := router.Group("/api")
 	{
+		// Student API Routes
 		api.POST("/students", handlers.CreateStudent(db))
 		api.GET("/students", handlers.GetStudents(db))
 		api.GET("/students/:id", handlers.GetStudent(db))
@@ -42,6 +42,7 @@ func main() {
 		api.GET("/payments", handlers.GetPayments(db))
 		api.GET("/payments/:id", handlers.GetPayment(db))
 		api.GET("/students/:id/payments", handlers.GetStudentPayments(db))
+		api.DELETE("/payments/:id", handlers.DeletePayment(db))
 	}
 
 	// Start Server
