@@ -119,8 +119,8 @@
 
 
 
-    <!-- Summary Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+<!-- Reminder Summary Cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 w-full">
 
         <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
             <p class="text-sm text-slate-500">Total Monthly Fee</p>
@@ -146,7 +146,7 @@
     </div>
 
     <!-- Payment Reminder Summary -->
-<div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+<div class="grid grid-cols-1 md:grid-cols-4 gap-5 mb-6">
 
     <!-- Unpaid Students -->
     <div class="bg-white rounded-xl border border-red-100 shadow-sm p-5">
@@ -185,6 +185,25 @@
             </div>
         </div>
     </div>
+
+    <!-- Paid Students -->
+<div class="bg-white rounded-xl border border-green-100 shadow-sm p-5">
+    <div class="flex items-center justify-between">
+        <div>
+            <p class="text-sm text-slate-500 font-medium">
+                Paid Students
+            </p>
+
+            <h3 class="text-3xl font-bold text-green-600 mt-2">
+                {{.PaidCount}}
+            </h3>
+        </div>
+
+        <div class="bg-green-100 text-green-600 p-3 rounded-xl">
+            <i class="fas fa-user-check text-xl"></i>
+        </div>
+    </div>
+</div>
 
     <!-- Total Reminders -->
     <div class="bg-white rounded-xl border border-blue-100 shadow-sm p-5">
