@@ -215,15 +215,32 @@
                         </td>
 
                         <!-- Reminder Message -->
-                        <td class="px-6 py-4">
-                            {{if .ReminderMessage}}
-                                <div class="max-w-xs text-xs text-slate-600 leading-relaxed">
-                                     {{.ReminderMessage}}
-                                </div>
-                            {{else}}
-                                <span class="text-xs text-slate-400">No reminder needed</span>
-                            {{end}}
-                        </td>
+<td class="px-6 py-4">
+    {{if .ReminderMessage}}
+        <div class="max-w-xs space-y-3">
+
+            <p class="text-xs text-slate-600 leading-relaxed">
+                {{.ReminderMessage}}
+            </p>
+
+            <button
+                type="button"
+                data-message="{{.ReminderMessage}}"
+                onclick="navigator.clipboard.writeText(this.dataset.message).then(() => {
+                    this.innerText = 'Copied!';
+                    this.classList.replace('bg-blue-600', 'bg-green-600');
+                })"
+                class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg text-xs font-medium transition">
+                Copy Reminder
+            </button>
+
+        </div>
+    {{else}}
+        <span class="text-xs text-slate-400">
+            No reminder needed
+        </span>
+    {{end}}
+</td>
 
                     </tr>
                     {{else}}
