@@ -783,12 +783,14 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 				student.Status = "Unpaid"
 			}
 			// Count payment reminders
-			if student.Status == "Unpaid" {
-			    unpaidCount++
-			    totalReminderCount++
-			} else if student.Status == "Partial" {
-  			  partialCount++
+			switch student.Status {
+			case "Unpaid":
+  			  unpaidCount++
   			  totalReminderCount++
+
+			case "Partial":
+  			  partialCount++
+    		  totalReminderCount++
 			}
 
 			// Apply payment status filter
