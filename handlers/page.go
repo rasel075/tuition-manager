@@ -539,6 +539,13 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			Status     string
 		}
 
+		statusFilter := c.Query("status")
+
+		if statusFilter != "Paid" &&
+			statusFilter != "Partial" &&
+			statusFilter != "Unpaid" {
+			statusFilter = "All"
+		}
 		students := []DueStudent{}
 
 		var totalFee, totalPaid, totalDue int
@@ -574,6 +581,11 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 				student.Status = "Unpaid"
 			}
 
+			// Apply payment status filter
+			if statusFilter != "All" && student.Status != statusFilter {
+				continue
+			}
+
 			totalFee += student.MonthlyFee
 			totalPaid += student.PaidAmount
 			totalDue += student.DueAmount
@@ -598,6 +610,7 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			"TotalFee":      totalFee,
 			"TotalPaid":     totalPaid,
 			"TotalDue":      totalDue,
+			"StatusFilter":  statusFilter,
 		})
 	})
 
