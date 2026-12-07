@@ -1,12 +1,13 @@
 
 {{define "student-details-content"}}
 
-<div class="max-w-5xl mx-auto">
+<div class="max-w-6xl mx-auto">
 
+    <!-- Page Header -->
     <div class="flex items-center justify-between mb-6">
         <div>
             <h2 class="text-2xl font-bold text-gray-800">Student Details</h2>
-            <p class="text-gray-500 mt-1">Complete student information and payment history</p>
+            <p class="text-gray-500 mt-1">Student information and fee management</p>
         </div>
 
         <a href="/students"
@@ -15,7 +16,7 @@
         </a>
     </div>
 
-    <!-- Student Information -->
+    <!-- Personal Information -->
     <div class="bg-white rounded-xl shadow-sm p-6 mb-6">
 
         <div class="flex items-center justify-between mb-5">
@@ -76,60 +77,146 @@
         </div>
     </div>
 
-    
-<!-- Payment Summary -->
-<div class="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+    <!-- Payment Summary -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
 
-    <div class="bg-white rounded-xl shadow-sm p-6">
-        <p class="text-sm text-gray-500">Total Payments</p>
-        <h3 class="text-2xl font-bold text-gray-800 mt-2">
-            {{.TotalPayments}}
-        </h3>
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <p class="text-sm text-gray-500">Total Payments</p>
+            <h3 class="text-2xl font-bold text-gray-800 mt-2">
+                {{.TotalPayments}}
+            </h3>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <p class="text-sm text-gray-500">Total Paid Amount</p>
+            <h3 class="text-2xl font-bold text-green-600 mt-2">
+                ৳{{.TotalPaid}}
+            </h3>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <p class="text-sm text-gray-500">Current Month Due</p>
+            <h3 class="text-2xl font-bold text-red-600 mt-2">
+                ৳{{.CurrentMonthDue}}
+            </h3>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm p-6">
+            <p class="text-sm text-gray-500">Advance Balance</p>
+            <h3 class="text-2xl font-bold text-blue-600 mt-2">
+                ৳{{.AdvanceBalance}}
+            </h3>
+            <p class="text-xs text-gray-400 mt-1">
+                Allocated to future months
+            </p>
+        </div>
+
     </div>
 
-    <div class="bg-white rounded-xl shadow-sm p-6">
-        <p class="text-sm text-gray-500">Total Paid Amount</p>
-        <h3 class="text-2xl font-bold text-green-600 mt-2">
-            ৳{{.TotalPaid}}
-        </h3>
-    </div>
+    <!-- Monthly Fee Ledger -->
+    <div class="bg-white rounded-xl shadow-sm p-6 mb-6">
 
-    <div class="bg-white rounded-xl shadow-sm p-6">
-        <p class="text-sm text-gray-500">Current Month Due</p>
-        <h3 class="text-2xl font-bold text-red-600 mt-2">
-            ৳{{.CurrentMonthDue}}
-        </h3>
-    </div>
-
-</div>
-
-
-    <!-- Payment History -->
-    <div class="bg-white rounded-xl shadow-sm p-6">
-
-        <h3 class="text-lg font-semibold text-gray-800 mb-5">Payment History</h3>
+        <div class="mb-5">
+            <h3 class="text-lg font-semibold text-gray-800">Monthly Fee Ledger</h3>
+            <p class="text-sm text-gray-500 mt-1">
+                Month-wise fee payment and outstanding balance
+            </p>
+        </div>
 
         <div class="overflow-x-auto">
             <table class="w-full text-left">
 
                 <thead>
                     <tr class="border-b text-gray-500 text-sm">
-                        <th class="py-3">Payment Date</th>
-                        <th class="py-3">Month</th>
-                        <th class="py-3">Year</th>
-                        <th class="py-3">Amount</th>
-                        <th class="py-3">Note</th>
+                        <th class="py-3 px-2">Month</th>
+                        <th class="py-3 px-2">Year</th>
+                        <th class="py-3 px-2">Monthly Fee</th>
+                        <th class="py-3 px-2">Paid Amount</th>
+                        <th class="py-3 px-2">Due Amount</th>
+                        <th class="py-3 px-2">Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {{range .FeeLedger}}
+                    <tr class="border-b last:border-0">
+
+                        <td class="py-3 px-2 font-medium text-gray-800">
+                            {{.Month}}
+                        </td>
+
+                        <td class="py-3 px-2">{{.Year}}</td>
+
+                        <td class="py-3 px-2">৳{{.MonthlyFee}}</td>
+
+                        <td class="py-3 px-2 text-green-600 font-medium">
+                            ৳{{.PaidAmount}}
+                        </td>
+
+                        <td class="py-3 px-2 text-red-600 font-medium">
+                            ৳{{.DueAmount}}
+                        </td>
+
+                        <td class="py-3 px-2">
+                            {{if eq .Status "Paid"}}
+                                <span class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-medium">
+                                    Paid
+                                </span>
+                            {{else if eq .Status "Partial"}}
+                                <span class="bg-yellow-100 text-yellow-700 px-3 py-1 rounded-full text-xs font-medium">
+                                    Partial
+                                </span>
+                            {{else}}
+                                <span class="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs font-medium">
+                                    Unpaid
+                                </span>
+                            {{end}}
+                        </td>
+
+                    </tr>
+                    {{else}}
+                    <tr>
+                        <td colspan="6" class="py-6 text-center text-gray-500">
+                            No fee records found.
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+
+            </table>
+        </div>
+    </div>
+
+    <!-- Payment History -->
+    <div class="bg-white rounded-xl shadow-sm p-6">
+
+        <h3 class="text-lg font-semibold text-gray-800 mb-5">
+            Payment History
+        </h3>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left">
+
+                <thead>
+                    <tr class="border-b text-gray-500 text-sm">
+                        <th class="py-3 px-2">Payment Date</th>
+                        <th class="py-3 px-2">Month</th>
+                        <th class="py-3 px-2">Year</th>
+                        <th class="py-3 px-2">Amount</th>
+                        <th class="py-3 px-2">Note</th>
                     </tr>
                 </thead>
 
                 <tbody>
                     {{range .Payments}}
                     <tr class="border-b last:border-0">
-                        <td class="py-3">{{.PaymentDate}}</td>
-                        <td class="py-3">{{.Month}}</td>
-                        <td class="py-3">{{.Year}}</td>
-                        <td class="py-3 font-medium">৳{{.Amount}}</td>
-                        <td class="py-3">{{.Note}}</td>
+                        <td class="py-3 px-2">{{.PaymentDate}}</td>
+                        <td class="py-3 px-2">{{.Month}}</td>
+                        <td class="py-3 px-2">{{.Year}}</td>
+                        <td class="py-3 px-2 font-medium">
+                            ৳{{.Amount}}
+                        </td>
+                        <td class="py-3 px-2">{{.Note}}</td>
                     </tr>
                     {{else}}
                     <tr>
