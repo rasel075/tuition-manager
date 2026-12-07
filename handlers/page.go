@@ -168,23 +168,10 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 
 	// Student details page
 	router.GET("/students/:id", func(c *gin.Context) {
+
 		id, err := strconv.Atoi(c.Param("id"))
 		if err != nil || id <= 0 {
 			c.String(http.StatusBadRequest, "Invalid student ID")
-			return
-		}
-		// Get payment summary
-		var totalPayments int
-		var totalPaid int
-
-		err = db.QueryRow(`
-        SELECT COUNT(*), COALESCE(SUM(amount), 0)
-        FROM payments
-        WHERE student_id = ?
-    `, id).Scan(&totalPayments, &totalPaid)
-
-		if err != nil {
-			c.String(http.StatusInternalServerError, "Failed to load payment summary")
 			return
 		}
 
@@ -192,11 +179,11 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		var student models.Student
 
 		err = db.QueryRow(`
-			SELECT id, name, phone, class, school,
-			       subject, monthly_fee, joining_date, status
-			FROM students
-			WHERE id = ?
-		`, id).Scan(
+				SELECT id, name, phone, class, school,
+				       subject, monthly_fee, joining_date, status
+				FROM students
+				WHERE id = ?
+			`, id).Scan(
 			&student.ID,
 			&student.Name,
 			&student.Phone,
@@ -218,20 +205,34 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			return
 		}
 
-		// Get student's payment history
+		// Get payment summary
+		var totalPayments int
+		var totalPaid int
+
+		err = db.QueryRow(`
+				SELECT COUNT(*), COALESCE(SUM(amount), 0)
+				FROM payments
+				WHERE student_id = ?
+			`, id).Scan(&totalPayments, &totalPaid)
+
+		if err != nil {
+			c.String(http.StatusInternalServerError, "Failed to load payment summary")
+			return
+		}
+
+		// Get payment history
 		rows, err := db.Query(`
-			SELECT id, student_id, amount, payment_date,
-			       month, year, note
-			FROM payments
-			WHERE student_id = ?
-			ORDER BY year DESC, month DESC, id DESC
-		`, id)
+				SELECT id, student_id, amount, payment_date,
+				       month, year, note
+				FROM payments
+				WHERE student_id = ?
+				ORDER BY payment_date DESC, id DESC
+			`, id)
 
 		if err != nil {
 			c.String(http.StatusInternalServerError, "Failed to load payment history")
 			return
 		}
-		defer rows.Close()
 
 		payments := []models.Payment{}
 
@@ -249,6 +250,7 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			)
 
 			if err != nil {
+				rows.Close()
 				c.String(http.StatusInternalServerError, "Failed to read payments")
 				return
 			}
@@ -257,29 +259,91 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		}
 
 		if err := rows.Err(); err != nil {
+			rows.Close()
 			c.String(http.StatusInternalServerError, "Failed to read payments")
 			return
 		}
 
-		// Calculate current month due
-		currentTime := time.Now()
-		currentMonth := int(currentTime.Month())
-		currentYear := currentTime.Year()
+		rows.Close()
 
-		var currentMonthPaid int
+		// Get monthly payment allocations
+		type Period struct {
+			Month int
+			Year  int
+		}
 
-		err = db.QueryRow(`
-            SELECT COALESCE(SUM(amount), 0)
-            FROM payments
-            WHERE student_id = ?
-            AND month = ?
-            AND year = ?
-        `, id, currentMonth, currentYear).Scan(&currentMonthPaid)
+		type FeeLedgerEntry struct {
+			Month      string
+			Year       int
+			MonthlyFee int
+			PaidAmount int
+			DueAmount  int
+			Status     string
+		}
+
+		allocationRows, err := db.Query(`
+				SELECT
+					pa.month,
+					pa.year,
+					SUM(pa.amount)
+				FROM payment_allocations pa
+				JOIN payments p ON p.id = pa.payment_id
+				WHERE p.student_id = ?
+				GROUP BY pa.month, pa.year
+				ORDER BY pa.year, pa.month
+			`, id)
 
 		if err != nil {
-			c.String(http.StatusInternalServerError, "Failed to calculate current month payment")
+			c.String(http.StatusInternalServerError, "Failed to load payment allocations")
 			return
 		}
+
+		allocations := make(map[Period]int)
+
+		var latestAllocation Period
+
+		for allocationRows.Next() {
+			var period Period
+			var amount int
+
+			err := allocationRows.Scan(
+				&period.Month,
+				&period.Year,
+				&amount,
+			)
+
+			if err != nil {
+				allocationRows.Close()
+				c.String(http.StatusInternalServerError, "Failed to read payment allocations")
+				return
+			}
+
+			allocations[period] = amount
+
+			if period.Year > latestAllocation.Year ||
+				(period.Year == latestAllocation.Year &&
+					period.Month > latestAllocation.Month) {
+				latestAllocation = period
+			}
+		}
+
+		if err := allocationRows.Err(); err != nil {
+			allocationRows.Close()
+			c.String(http.StatusInternalServerError, "Failed to read payment allocations")
+			return
+		}
+
+		allocationRows.Close()
+
+		// Calculate current month
+		now := time.Now()
+
+		currentPeriod := Period{
+			Month: int(now.Month()),
+			Year:  now.Year(),
+		}
+
+		currentMonthPaid := allocations[currentPeriod]
 
 		currentMonthDue := student.MonthlyFee - currentMonthPaid
 
@@ -287,6 +351,95 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			currentMonthDue = 0
 		}
 
+		// Calculate future advance balance
+		advanceBalance := 0
+
+		for period, amount := range allocations {
+			if period.Year > currentPeriod.Year ||
+				(period.Year == currentPeriod.Year &&
+					period.Month > currentPeriod.Month) {
+				advanceBalance += amount
+			}
+		}
+
+		// Parse student joining date
+		joiningDate, err := time.Parse(
+			"2006-01-02",
+			student.JoiningDate,
+		)
+
+		if err != nil {
+			c.String(http.StatusInternalServerError, "Invalid student joining date")
+			return
+		}
+
+		startDate := time.Date(
+			joiningDate.Year(),
+			joiningDate.Month(),
+			1, 0, 0, 0, 0,
+			time.Local,
+		)
+
+		endDate := time.Date(
+			now.Year(),
+			now.Month(),
+			1, 0, 0, 0, 0,
+			time.Local,
+		)
+
+		// Include future months with advance allocations
+		if latestAllocation.Year > endDate.Year() ||
+			(latestAllocation.Year == endDate.Year() &&
+				latestAllocation.Month > int(endDate.Month())) {
+
+			endDate = time.Date(
+				latestAllocation.Year,
+				time.Month(latestAllocation.Month),
+				1, 0, 0, 0, 0,
+				time.Local,
+			)
+		}
+
+		if startDate.After(endDate) {
+			endDate = startDate
+		}
+
+		// Build monthly fee ledger
+		feeLedger := []FeeLedgerEntry{}
+
+		for date := startDate; !date.After(endDate); date = date.AddDate(0, 1, 0) {
+
+			period := Period{
+				Month: int(date.Month()),
+				Year:  date.Year(),
+			}
+
+			paid := allocations[period]
+			due := student.MonthlyFee - paid
+
+			if due < 0 {
+				due = 0
+			}
+
+			status := "Unpaid"
+
+			if due == 0 {
+				status = "Paid"
+			} else if paid > 0 {
+				status = "Partial"
+			}
+
+			feeLedger = append(feeLedger, FeeLedgerEntry{
+				Month:      date.Month().String(),
+				Year:       date.Year(),
+				MonthlyFee: student.MonthlyFee,
+				PaidAmount: paid,
+				DueAmount:  due,
+				Status:     status,
+			})
+		}
+
+		// Render student details
 		c.HTML(http.StatusOK, "layout", gin.H{
 			"Title":           "Student Details",
 			"Page":            "Student Details",
@@ -295,6 +448,8 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			"TotalPayments":   totalPayments,
 			"TotalPaid":       totalPaid,
 			"CurrentMonthDue": currentMonthDue,
+			"AdvanceBalance":  advanceBalance,
+			"FeeLedger":       feeLedger,
 		})
 	})
 
