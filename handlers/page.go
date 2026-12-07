@@ -742,7 +742,8 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 
 		if statusFilter != "Paid" &&
 			statusFilter != "Partial" &&
-			statusFilter != "Unpaid" {
+			statusFilter != "Unpaid" &&
+            statusFilter != "Reminder" {
 			statusFilter = "All"
 		}
 		students := []DueStudent{}
@@ -798,9 +799,14 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			}
 
 			// Apply payment status filter
-			if statusFilter != "All" && student.Status != statusFilter {
-				continue
-			}
+if statusFilter == "Reminder" {
+    if student.Status == "Paid" {
+        continue
+    }
+} else if statusFilter != "All" && student.Status != statusFilter {
+    continue
+}
+
 			// Generate payment reminder message
 						if student.DueAmount > 0 {
  						   student.ReminderMessage = "Assalamu Alaikum " + student.Name +
@@ -839,6 +845,21 @@ if student.DueAmount > 0 && whatsappNumber != "" {
 			return
 		}
 
+		// Get total payment records
+var totalPayments int
+
+err = db.QueryRow(`
+    SELECT COUNT(*) FROM payments
+`).Scan(&totalPayments)
+
+if err != nil {
+    c.String(http.StatusInternalServerError, "Failed to load payment count")
+    return
+}
+
+// Calculate Monthly Payment Overview
+totalStudents := totalReminderCount + paidCount
+
 		c.HTML(http.StatusOK, "layout", gin.H{
 			"Title":         "Monthly Dues",
 			"Page":          "Monthly Dues",
@@ -856,6 +877,8 @@ if student.DueAmount > 0 && whatsappNumber != "" {
 			"PartialCount":       partialCount,
 			"PaidCount":          paidCount,
 			"TotalReminderCount": totalReminderCount,
+			"TotalPayments": totalPayments,
+			"TotalStudents": totalStudents,
 		})
 	})
 
