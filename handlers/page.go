@@ -8,11 +8,46 @@ import (
 	"path/filepath"
 	"strconv"
 	"time"
+	"net/url"
+	"strings"
 
 	"tuition-manager/models"
 
 	"github.com/gin-gonic/gin"
 )
+// Normalize phone number for WhatsApp
+func normalizeWhatsAppNumber(phone string) string {
+    phone = strings.TrimSpace(phone)
+
+    replacer := strings.NewReplacer(
+        " ", "",
+        "-", "",
+        "(", "",
+        ")", "",
+        "+", "",
+        ".", "",
+    )
+
+    phone = replacer.Replace(phone)
+
+    // Convert Bangladesh local number to international format
+    if strings.HasPrefix(phone, "01") && len(phone) == 11 {
+        phone = "88" + phone
+    }
+
+    // Validate Bangladesh mobile number
+    if !strings.HasPrefix(phone, "8801") || len(phone) != 13 {
+        return ""
+    }
+
+    for _, digit := range phone {
+        if digit < '0' || digit > '9' {
+            return ""
+        }
+    }
+
+    return phone
+}
 
 // Register all website page routes
 func PageRoutes(router *gin.Engine, db *sql.DB) {
@@ -691,15 +726,17 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		defer rows.Close()
 
 		type DueStudent struct {
-			ID         int
-			Name       string
-			Phone      string
-			Class      string
-			MonthlyFee int
-			PaidAmount int
-			DueAmount  int
-			Status     string
-		}
+    	ID              int
+    	Name            string
+    	Phone           string
+    	Class           string
+    	MonthlyFee      int
+    	PaidAmount      int
+    	DueAmount       int
+    	Status          string
+    	ReminderMessage string
+		WhatsAppURL     string
+	}
 
 		statusFilter := c.Query("status")
 
@@ -711,6 +748,9 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		students := []DueStudent{}
 
 		var totalFee, totalPaid, totalDue int
+
+		// Reminder summary counters
+		var unpaidCount, partialCount, totalReminderCount int
 
 		for rows.Next() {
 			var student DueStudent
@@ -742,11 +782,44 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			} else {
 				student.Status = "Unpaid"
 			}
+			// Count payment reminders
+			if student.Status == "Unpaid" {
+			    unpaidCount++
+			    totalReminderCount++
+			} else if student.Status == "Partial" {
+  			  partialCount++
+  			  totalReminderCount++
+			}
 
 			// Apply payment status filter
 			if statusFilter != "All" && student.Status != statusFilter {
 				continue
 			}
+			// Generate payment reminder message
+						if student.DueAmount > 0 {
+ 						   student.ReminderMessage = "Assalamu Alaikum " + student.Name +
+  						      ", your tuition fee of Tk " +
+  						      strconv.Itoa(student.DueAmount) +
+  						      " for " + time.Month(month).String() +
+   						     " " + strconv.Itoa(year) +
+   						     " is due. Please pay soon. Thank you."
+						}
+
+			// Generate WhatsApp URL
+whatsappNumber := strings.NewReplacer(
+    " ", "",
+    "-", "",
+    "(", "",
+    ")", "",
+    "+", "",
+    ".", "",
+).Replace(strings.TrimSpace(student.Phone))
+
+if student.DueAmount > 0 && whatsappNumber != "" {
+    student.WhatsAppURL = "https://wa.me/" +
+        whatsappNumber +
+        "?text=" + url.QueryEscape(student.ReminderMessage)
+}
 
 			totalFee += student.MonthlyFee
 			totalPaid += student.PaidAmount
@@ -773,6 +846,9 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			"TotalPaid":     totalPaid,
 			"TotalDue":      totalDue,
 			"StatusFilter":  statusFilter,
+			"UnpaidCount":        unpaidCount,
+			"PartialCount":       partialCount,
+			"TotalReminderCount": totalReminderCount,
 		})
 	})
 
