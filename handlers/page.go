@@ -407,6 +407,8 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		// Build monthly fee ledger
 		feeLedger := []FeeLedgerEntry{}
 
+		totalOutstandingDue := 0
+
 		for date := startDate; !date.After(endDate); date = date.AddDate(0, 1, 0) {
 
 			period := Period{
@@ -419,6 +421,14 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 
 			if due < 0 {
 				due = 0
+			}
+			// Count dues only up to the current month.
+			// Future months should not be counted as outstanding dues.
+			if date.Year() < now.Year() ||
+				(date.Year() == now.Year() &&
+					date.Month() <= now.Month()) {
+
+				totalOutstandingDue += due
 			}
 
 			status := "Unpaid"
@@ -441,15 +451,16 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 
 		// Render student details
 		c.HTML(http.StatusOK, "layout", gin.H{
-			"Title":           "Student Details",
-			"Page":            "Student Details",
-			"Student":         student,
-			"Payments":        payments,
-			"TotalPayments":   totalPayments,
-			"TotalPaid":       totalPaid,
-			"CurrentMonthDue": currentMonthDue,
-			"AdvanceBalance":  advanceBalance,
-			"FeeLedger":       feeLedger,
+			"Title":               "Student Details",
+			"Page":                "Student Details",
+			"Student":             student,
+			"Payments":            payments,
+			"TotalPayments":       totalPayments,
+			"TotalPaid":           totalPaid,
+			"CurrentMonthDue":     currentMonthDue,
+			"AdvanceBalance":      advanceBalance,
+			"TotalOutstandingDue": totalOutstandingDue,
+			"FeeLedger":           feeLedger,
 		})
 	})
 
