@@ -167,6 +167,7 @@
                         <th class="px-6 py-4">Paid</th>
                         <th class="px-6 py-4">Due</th>
                         <th class="px-6 py-4">Status</th>
+                        <th class="px-6 py-4 text-left">Reminder</th>
                     </tr>
                 </thead>
 
@@ -213,10 +214,21 @@
                             {{end}}
                         </td>
 
+                        <!-- Reminder Message -->
+                        <td class="px-6 py-4">
+                            {{if .ReminderMessage}}
+                                <div class="max-w-xs text-xs text-slate-600 leading-relaxed">
+                                     {{.ReminderMessage}}
+                                </div>
+                            {{else}}
+                                <span class="text-xs text-slate-400">No reminder needed</span>
+                            {{end}}
+                        </td>
+
                     </tr>
                     {{else}}
                     <tr>
-                        <td colspan="8" class="px-6 py-10 text-center text-slate-500">
+                        <td colspan="9" class="px-6 py-10 text-center text-slate-500">
                             No active students found.
                         </td>
                     </tr>
