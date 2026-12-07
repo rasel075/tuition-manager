@@ -750,7 +750,7 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		var totalFee, totalPaid, totalDue int
 
 		// Reminder summary counters
-		var unpaidCount, partialCount, totalReminderCount int
+		var unpaidCount, partialCount, paidCount, totalReminderCount int
 
 		for rows.Next() {
 			var student DueStudent
@@ -782,15 +782,19 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			} else {
 				student.Status = "Unpaid"
 			}
+
 			// Count payment reminders
 			switch student.Status {
 			case "Unpaid":
-  			  unpaidCount++
-  			  totalReminderCount++
+			    unpaidCount++
+			    totalReminderCount++
 
 			case "Partial":
-  			  partialCount++
-    		  totalReminderCount++
+			    partialCount++
+			    totalReminderCount++
+
+			case "Paid":
+			    paidCount++
 			}
 
 			// Apply payment status filter
@@ -850,6 +854,7 @@ if student.DueAmount > 0 && whatsappNumber != "" {
 			"StatusFilter":  statusFilter,
 			"UnpaidCount":        unpaidCount,
 			"PartialCount":       partialCount,
+			"PaidCount":          paidCount,
 			"TotalReminderCount": totalReminderCount,
 		})
 	})
