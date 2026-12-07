@@ -587,14 +587,17 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		}
 
 		c.HTML(http.StatusOK, "layout", gin.H{
-			"Title":     "Monthly Dues",
-			"Page":      "Monthly Dues",
-			"Month":     time.Month(month).String(),
-			"Year":      year,
-			"Students":  students,
-			"TotalFee":  totalFee,
-			"TotalPaid": totalPaid,
-			"TotalDue":  totalDue,
+			"Title":         "Monthly Dues",
+			"Page":          "Monthly Dues",
+			"Month":         time.Month(month).String(),
+			"Year":          year,
+			"SelectedMonth": month,
+			"SelectedYear":  year,
+			"Years":         []int{2025, 2026, 2027, 2028, 2029, 2030},
+			"Students":      students,
+			"TotalFee":      totalFee,
+			"TotalPaid":     totalPaid,
+			"TotalDue":      totalDue,
 		})
 	})
 
