@@ -1,3 +1,4 @@
+
 package main
 
 import (
@@ -5,6 +6,7 @@ import (
 
 	"tuition-manager/database"
 	"tuition-manager/handlers"
+	"tuition-manager/services"
 
 	"github.com/gin-gonic/gin"
 )
@@ -27,9 +29,23 @@ func main() {
 	// Register Website Pages
 	handlers.PageRoutes(router, db)
 
+	// Initialize Authentication Service
+	authService := services.NewAuthService(db)
+
+	// Initialize Authentication Handler
+	authHandler := handlers.NewAuthHandler(authService)
+
 	// Register API Routes
 	api := router.Group("/api")
 	{
+		// Authentication API Routes
+		auth := api.Group("/auth")
+		{
+			auth.POST("/register", authHandler.Register)
+			auth.POST("/login", authHandler.Login)
+			auth.POST("/logout", authHandler.Logout)
+		}
+
 		// Student API Routes
 		api.POST("/students", handlers.CreateStudent(db))
 		api.GET("/students", handlers.GetStudents(db))

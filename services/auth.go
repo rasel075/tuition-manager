@@ -93,22 +93,21 @@ func (s *AuthService) Login(
 
 	var user models.User
 
-	err := s.DB.QueryRow(`
-		SELECT id, name, email, phone, password_hash,
-		       role, status, created_at, updated_at
-		FROM users
-		WHERE email = ?
-	`, email).Scan(
-		&user.ID,
-		&user.Name,
-		&user.Email,
-		&user.Phone,
-		&user.PasswordHash,
-		&user.Role,
-		&user.Status,
-		&user.CreatedAt,
-		&user.UpdatedAt,
-	)
+	
+err := s.DB.QueryRow(`
+    SELECT id, name, email, phone, password_hash,
+           role, status
+    FROM users
+    WHERE email = ?
+`, email).Scan(
+    &user.ID,
+    &user.Name,
+    &user.Email,
+    &user.Phone,
+    &user.PasswordHash,
+    &user.Role,
+    &user.Status,
+)
 
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
