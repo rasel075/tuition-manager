@@ -105,28 +105,6 @@ func InitDB() *sql.DB {
 		log.Fatal("Payment allocation index creation failed:", err)
 	}
 
-	// Migrate existing payments into payment allocations
-	_, err = db.Exec(`
-		INSERT INTO payment_allocations
-			(payment_id, amount, month, year)
-		SELECT
-			p.id,
-			p.amount,
-			p.month,
-			p.year
-		FROM payments p
-		WHERE NOT EXISTS (
-			SELECT 1
-			FROM payment_allocations pa
-			WHERE pa.payment_id = p.id
-			AND pa.month = p.month
-			AND pa.year = p.year
-		)
-	`)
-	if err != nil {
-		log.Fatal("Existing payment migration failed:", err)
-	}
-
 	log.Println("Database tables and migrations completed successfully!")
 
 	return db
