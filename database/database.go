@@ -1,4 +1,3 @@
-
 package database
 
 import (
@@ -85,7 +84,6 @@ func InitDB() *sql.DB {
 		log.Fatal("Users table creation failed:", err)
 	}
 
-
 	// Create sessions table.
 	sessionsTable := `
 	CREATE TABLE IF NOT EXISTS sessions (
@@ -105,7 +103,6 @@ func InitDB() *sql.DB {
 	if err != nil {
 		log.Fatal("Sessions table creation failed:", err)
 	}
-
 
 	// Create students table.
 	studentsTable := `
@@ -190,19 +187,19 @@ func InitDB() *sql.DB {
 	}
 
 	// Create indexes.
-indexes := []string{
-    `CREATE INDEX IF NOT EXISTS idx_allocations_month_year
+	indexes := []string{
+		`CREATE INDEX IF NOT EXISTS idx_allocations_month_year
      ON payment_allocations(month, year)`,
 
-    `CREATE INDEX IF NOT EXISTS idx_students_user_id
+		`CREATE INDEX IF NOT EXISTS idx_students_user_id
      ON students(user_id)`,
 
-    `CREATE INDEX IF NOT EXISTS idx_users_email
+		`CREATE INDEX IF NOT EXISTS idx_users_email
      ON users(email)`,
 
-    `CREATE INDEX IF NOT EXISTS idx_sessions_user_id
+		`CREATE INDEX IF NOT EXISTS idx_sessions_user_id
      ON sessions(user_id)`,
-}
+	}
 
 	for _, query := range indexes {
 		if _, err := db.Exec(query); err != nil {

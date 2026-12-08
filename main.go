@@ -1,4 +1,3 @@
-
 package main
 
 import (
@@ -6,6 +5,7 @@ import (
 
 	"tuition-manager/database"
 	"tuition-manager/handlers"
+	"tuition-manager/middleware"
 	"tuition-manager/services"
 
 	"github.com/gin-gonic/gin"
@@ -44,15 +44,25 @@ func main() {
 			auth.POST("/register", authHandler.Register)
 			auth.POST("/login", authHandler.Login)
 			auth.POST("/logout", authHandler.Logout)
+
+			// Protected route
+			auth.GET(
+				"/me",
+				middleware.AuthRequired(db),
+				authHandler.Me,
+			)
 		}
 
-		// Student API Routes
-		api.POST("/students", handlers.CreateStudent(db))
-		api.GET("/students", handlers.GetStudents(db))
-		api.GET("/students/:id", handlers.GetStudent(db))
-		api.PUT("/students/:id", handlers.UpdateStudent(db))
-		api.DELETE("/students/:id", handlers.DeleteStudent(db))
-
+		// Protected Student API Routes
+students := api.Group("/students")
+students.Use(middleware.AuthRequired(db))
+{
+    students.POST("", handlers.CreateStudent(db))
+    students.GET("", handlers.GetStudents(db))
+    students.GET("/:id", handlers.GetStudent(db))
+    students.PUT("/:id", handlers.UpdateStudent(db))
+    students.DELETE("/:id", handlers.DeleteStudent(db))
+}
 		// Payment API Routes
 		api.POST("/payments", handlers.CreatePayment(db))
 		api.GET("/payments", handlers.GetPayments(db))
