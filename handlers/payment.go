@@ -55,13 +55,15 @@ func CreatePayment(db *sql.DB) gin.HandlerFunc {
 		}
 		defer tx.Rollback()
 
-		// Get student's monthly fee
+		// Get student's monthly fee and joining date
 		var monthlyFee int
+		var joiningDate string
 
-		err = tx.QueryRow(
-			"SELECT monthly_fee FROM students WHERE id = ?",
-			payment.StudentID,
-		).Scan(&monthlyFee)
+		err = tx.QueryRow(`
+    SELECT monthly_fee, joining_date
+    FROM students
+    WHERE id = ?
+`, payment.StudentID).Scan(&monthlyFee, &joiningDate)
 
 		if err == sql.ErrNoRows {
 			c.JSON(http.StatusNotFound, gin.H{
@@ -77,12 +79,31 @@ func CreatePayment(db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
+		// Validate monthly fee
 		if monthlyFee <= 0 {
 			c.JSON(http.StatusBadRequest, gin.H{
 				"error": "Student monthly fee must be greater than zero",
 			})
 			return
 		}
+
+		// Parse student's joining date
+		joiningTime, err := time.Parse("2006-01-02", joiningDate)
+
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "Invalid student joining date",
+			})
+			return
+		}
+
+		// Start allocation from joining month
+		currentMonth := time.Date(
+			joiningTime.Year(),
+			joiningTime.Month(),
+			1, 0, 0, 0, 0,
+			time.UTC,
+		)
 
 		// Insert original payment
 		result, err := tx.Exec(`
@@ -117,13 +138,6 @@ func CreatePayment(db *sql.DB) gin.HandlerFunc {
 
 		// Allocate payment to the selected month and future months
 		remaining := payment.Amount
-
-		currentMonth := time.Date(
-			payment.Year,
-			time.Month(payment.Month),
-			1, 0, 0, 0, 0,
-			time.UTC,
-		)
 
 		for remaining > 0 {
 
