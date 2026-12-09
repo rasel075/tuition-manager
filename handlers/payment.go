@@ -23,6 +23,15 @@ func CreatePayment(db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
+// Get authenticated teacher ID
+teacherID, ok := getTeacherID(c)
+if !ok {
+    c.JSON(http.StatusUnauthorized, gin.H{
+        "error": "Authentication required",
+    })
+    return
+}
+
 		// Validate payment information
 		if payment.StudentID <= 0 ||
 			payment.Amount <= 0 ||
@@ -62,8 +71,9 @@ func CreatePayment(db *sql.DB) gin.HandlerFunc {
 		err = tx.QueryRow(`
     SELECT monthly_fee, joining_date
     FROM students
-    WHERE id = ?
-`, payment.StudentID).Scan(&monthlyFee, &joiningDate)
+    WHERE id = ? AND user_id = ?
+`, payment.StudentID, teacherID).Scan(&monthlyFee, &joiningDate)
+
 
 		if err == sql.ErrNoRows {
 			c.JSON(http.StatusNotFound, gin.H{
@@ -222,13 +232,23 @@ func CreatePayment(db *sql.DB) gin.HandlerFunc {
 // Get All Payments
 func GetPayments(db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		teacherID, ok := getTeacherID(c)
+if !ok {
+    c.JSON(http.StatusUnauthorized, gin.H{
+        "error": "Authentication required",
+    })
+    return
+}
+
 
 		rows, err := db.Query(`
-            SELECT id, student_id, amount,
-                   payment_date, month, year, note
-            FROM payments
-            ORDER BY payment_date DESC, id DESC
-        `)
+    SELECT p.id, p.student_id, p.amount,
+           p.payment_date, p.month, p.year, p.note
+    FROM payments p
+    JOIN students s ON s.id = p.student_id
+    WHERE s.user_id = ?
+    ORDER BY p.payment_date DESC, p.id DESC
+`, teacherID)
 
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{
@@ -279,6 +299,13 @@ func GetPayments(db *sql.DB) gin.HandlerFunc {
 // Get Single Payment
 func GetPayment(db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		teacherID, ok := getTeacherID(c)
+if !ok {
+    c.JSON(http.StatusUnauthorized, gin.H{
+        "error": "Authentication required",
+    })
+    return
+}
 
 		id, err := strconv.Atoi(c.Param("id"))
 
@@ -292,11 +319,12 @@ func GetPayment(db *sql.DB) gin.HandlerFunc {
 		var p models.Payment
 
 		err = db.QueryRow(`
-            SELECT id, student_id, amount,
-                   payment_date, month, year, note
-            FROM payments
-            WHERE id = ?
-        `, id).Scan(
+    SELECT p.id, p.student_id, p.amount,
+           p.payment_date, p.month, p.year, p.note
+    FROM payments p
+    JOIN students s ON s.id = p.student_id
+    WHERE p.id = ? AND s.user_id = ?
+`, id, teacherID).Scan(
 			&p.ID,
 			&p.StudentID,
 			&p.Amount,
@@ -329,6 +357,13 @@ func GetPayment(db *sql.DB) gin.HandlerFunc {
 // Get Student Payment History
 func GetStudentPayments(db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		teacherID, ok := getTeacherID(c)
+if !ok {
+    c.JSON(http.StatusUnauthorized, gin.H{
+        "error": "Authentication required",
+    })
+    return
+}
 
 		studentID, err := strconv.Atoi(c.Param("id"))
 
@@ -339,13 +374,14 @@ func GetStudentPayments(db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
-		// Check student exists
-		var id int
+		// Check student belongs to authenticated teacher
+var id int
 
-		err = db.QueryRow(
-			"SELECT id FROM students WHERE id = ?",
-			studentID,
-		).Scan(&id)
+err = db.QueryRow(
+    `SELECT id FROM students WHERE id = ? AND user_id = ?`,
+    studentID,
+    teacherID,
+).Scan(&id)
 
 		if err == sql.ErrNoRows {
 			c.JSON(http.StatusNotFound, gin.H{
@@ -419,6 +455,13 @@ func GetStudentPayments(db *sql.DB) gin.HandlerFunc {
 // Delete payment
 func DeletePayment(db *sql.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		teacherID, ok := getTeacherID(c)
+if !ok {
+    c.JSON(http.StatusUnauthorized, gin.H{
+        "error": "Authentication required",
+    })
+    return
+}
 		id, err := strconv.Atoi(c.Param("id"))
 
 		if err != nil || id <= 0 {
@@ -428,10 +471,13 @@ func DeletePayment(db *sql.DB) gin.HandlerFunc {
 			return
 		}
 
-		result, err := db.Exec(
-			"DELETE FROM payments WHERE id = ?",
-			id,
-		)
+		result, err := db.Exec(`
+    DELETE FROM payments
+    WHERE id = ?
+    AND student_id IN (
+        SELECT id FROM students WHERE user_id = ?
+    )
+`, id, teacherID)
 
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{

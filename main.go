@@ -1,3 +1,4 @@
+
 package main
 
 import (
@@ -12,7 +13,6 @@ import (
 )
 
 func main() {
-
 	// Initialize Database
 	db := database.InitDB()
 	defer db.Close()
@@ -29,46 +29,48 @@ func main() {
 	// Register Website Pages
 	handlers.PageRoutes(router, db)
 
-	// Initialize Authentication Service
+	// Initialize Authentication
 	authService := services.NewAuthService(db)
-
-	// Initialize Authentication Handler
 	authHandler := handlers.NewAuthHandler(authService)
 
 	// Register API Routes
 	api := router.Group("/api")
+
+	// Authentication Routes
+	auth := api.Group("/auth")
 	{
-		// Authentication API Routes
-		auth := api.Group("/auth")
-		{
-			auth.POST("/register", authHandler.Register)
-			auth.POST("/login", authHandler.Login)
-			auth.POST("/logout", authHandler.Logout)
+		auth.POST("/register", authHandler.Register)
+		auth.POST("/login", authHandler.Login)
+		auth.POST("/logout", authHandler.Logout)
+		auth.GET("/me", middleware.AuthRequired(db), authHandler.Me)
+	}
 
-			// Protected route
-			auth.GET(
-				"/me",
-				middleware.AuthRequired(db),
-				authHandler.Me,
-			)
-		}
+	// Protected Student API Routes
+	students := api.Group("/students")
+	students.Use(middleware.AuthRequired(db))
+	{
+		students.POST("", handlers.CreateStudent(db))
+		students.GET("", handlers.GetStudents(db))
+		students.GET("/:id", handlers.GetStudent(db))
+		students.PUT("/:id", handlers.UpdateStudent(db))
+		students.DELETE("/:id", handlers.DeleteStudent(db))
+	}
 
-		// Protected Student API Routes
-students := api.Group("/students")
-students.Use(middleware.AuthRequired(db))
-{
-    students.POST("", handlers.CreateStudent(db))
-    students.GET("", handlers.GetStudents(db))
-    students.GET("/:id", handlers.GetStudent(db))
-    students.PUT("/:id", handlers.UpdateStudent(db))
-    students.DELETE("/:id", handlers.DeleteStudent(db))
-}
-		// Payment API Routes
-		api.POST("/payments", handlers.CreatePayment(db))
-		api.GET("/payments", handlers.GetPayments(db))
-		api.GET("/payments/:id", handlers.GetPayment(db))
-		api.GET("/students/:id/payments", handlers.GetStudentPayments(db))
-		api.DELETE("/payments/:id", handlers.DeletePayment(db))
+	// Protected Payment API Routes
+	payments := api.Group("/payments")
+	payments.Use(middleware.AuthRequired(db))
+	{
+		payments.POST("", handlers.CreatePayment(db))
+		payments.GET("", handlers.GetPayments(db))
+		payments.GET("/:id", handlers.GetPayment(db))
+		payments.DELETE("/:id", handlers.DeletePayment(db))
+	}
+
+	// Protected Student Payment History
+	studentPayments := api.Group("/students/:id/payments")
+	studentPayments.Use(middleware.AuthRequired(db))
+	{
+		studentPayments.GET("", handlers.GetStudentPayments(db))
 	}
 
 	// Start Server

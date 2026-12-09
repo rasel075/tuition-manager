@@ -21,9 +21,10 @@ func setupPaymentTestDB(t *testing.T) *sql.DB {
 
 	schema := `
 	CREATE TABLE students (
-		id INTEGER PRIMARY KEY,
-		monthly_fee INTEGER NOT NULL,
-		joining_date TEXT NOT NULL
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    monthly_fee INTEGER NOT NULL,
+    joining_date TEXT NOT NULL
 	);
 
 	CREATE TABLE payments (
@@ -45,8 +46,8 @@ func setupPaymentTestDB(t *testing.T) *sql.DB {
 		UNIQUE(payment_id, month, year)
 	);
 
-	INSERT INTO students (id, monthly_fee, joining_date)
-	VALUES (1, 1500, '2026-07-01');
+	INSERT INTO students (id, user_id, monthly_fee, joining_date)
+	VALUES (1, 1, 1500, '2026-07-01');
 	`
 
 	if _, err := db.Exec(schema); err != nil {
@@ -71,7 +72,13 @@ func makePaymentRequest(
 	gin.SetMode(gin.TestMode)
 
 	router := gin.New()
-	router.POST("/api/payments", CreatePayment(db))
+
+router.Use(func(c *gin.Context) {
+    c.Set("user_id", int64(1))
+    c.Next()
+})
+
+router.POST("/api/payments", CreatePayment(db))
 
 	req := httptest.NewRequest(
 		http.MethodPost,
