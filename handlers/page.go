@@ -63,9 +63,9 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
         })
     })
 
-    // Dashboard page
-    router.GET("/", middleware.AuthRequired(db), Dashboard(db))
-    router.GET("/dashboard", middleware.AuthRequired(db), Dashboard(db))
+    // Role-based Dashboard
+router.GET("/", middleware.AuthRequired(db), RoleDashboard(db))
+router.GET("/dashboard", middleware.AuthRequired(db), RoleDashboard(db))
 
 	
 	// Students page
