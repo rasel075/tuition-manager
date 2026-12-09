@@ -1,0 +1,142 @@
+
+{{define "login-content"}}
+<div class="min-h-screen bg-slate-50 flex items-center justify-center px-4">
+
+    <div class="w-full max-w-md">
+
+        <!-- Logo -->
+        <div class="text-center mb-8">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-blue-600 text-white text-2xl font-bold shadow-lg">
+                TM
+            </div>
+
+            <h1 class="text-3xl font-bold text-slate-800 mt-4">
+                Tuition Manager
+            </h1>
+
+            <p class="text-slate-500 mt-2">
+                Sign in to manage your tuition activities.
+            </p>
+        </div>
+
+        <!-- Login Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
+
+            <h2 class="text-xl font-bold text-slate-800 mb-2">
+                Welcome Back
+            </h2>
+
+            <p class="text-sm text-slate-500 mb-6">
+                Enter your account credentials.
+            </p>
+
+            <form id="loginForm" class="space-y-5">
+
+                <!-- Email -->
+                <div>
+                    <label for="email" class="block text-sm font-medium text-slate-700 mb-2">
+                        Email Address
+                    </label>
+
+                    <input
+                        type="email"
+                        id="email"
+                        required
+                        autocomplete="username"
+                        placeholder="teacher@example.com"
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                </div>
+
+                <!-- Password -->
+                <div>
+                    <label for="password" class="block text-sm font-medium text-slate-700 mb-2">
+                        Password
+                    </label>
+
+                    <input
+                        type="password"
+                        id="password"
+                        required
+                        autocomplete="current-password"
+                        placeholder="Enter your password"
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                </div>
+
+                <!-- Error Message -->
+                <p id="loginMessage" class="text-sm text-red-600" role="alert"></p>
+
+                <!-- Login Button -->
+                <button
+                    type="submit"
+                    id="loginButton"
+                    class="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-semibold py-3 rounded-lg transition">
+                    Sign In
+                </button>
+
+            </form>
+
+        </div>
+
+        <p class="text-center text-xs text-slate-400 mt-6">
+            Tuition Manager &copy; 2026
+        </p>
+
+    </div>
+
+</div>
+
+<script>
+    const loginForm = document.getElementById("loginForm");
+
+    loginForm.addEventListener("submit", async function(e) {
+
+        e.preventDefault();
+
+        const button = document.getElementById("loginButton");
+        const message = document.getElementById("loginMessage");
+
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+
+        button.disabled = true;
+        button.textContent = "Signing in...";
+        message.textContent = "";
+
+        try {
+
+            const response = await fetch("/api/auth/login", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "same-origin",
+                body: JSON.stringify({
+                    email: email,
+                    password: password
+                })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || "Login failed");
+            }
+
+            window.location.href = "/dashboard";
+
+        } catch (error) {
+
+            message.textContent = error.message;
+
+        } finally {
+
+            button.disabled = false;
+            button.textContent = "Sign In";
+
+        }
+
+    });
+</script>
+{{end}}

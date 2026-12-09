@@ -4,61 +4,83 @@ import (
 	"database/sql"
 	"encoding/csv"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
-	"time"
-	"net/url"
 	"strings"
+	"time"
+
+	"tuition-manager/middleware"
 
 	"tuition-manager/models"
 
 	"github.com/gin-gonic/gin"
 )
+
 // Normalize phone number for WhatsApp
 func normalizeWhatsAppNumber(phone string) string {
-    phone = strings.TrimSpace(phone)
+	phone = strings.TrimSpace(phone)
 
-    replacer := strings.NewReplacer(
-        " ", "",
-        "-", "",
-        "(", "",
-        ")", "",
-        "+", "",
-        ".", "",
-    )
+	replacer := strings.NewReplacer(
+		" ", "",
+		"-", "",
+		"(", "",
+		")", "",
+		"+", "",
+		".", "",
+	)
 
-    phone = replacer.Replace(phone)
+	phone = replacer.Replace(phone)
 
-    // Convert Bangladesh local number to international format
-    if strings.HasPrefix(phone, "01") && len(phone) == 11 {
-        phone = "88" + phone
-    }
+	// Convert Bangladesh local number to international format
+	if strings.HasPrefix(phone, "01") && len(phone) == 11 {
+		phone = "88" + phone
+	}
 
-    // Validate Bangladesh mobile number
-    if !strings.HasPrefix(phone, "8801") || len(phone) != 13 {
-        return ""
-    }
+	// Validate Bangladesh mobile number
+	if !strings.HasPrefix(phone, "8801") || len(phone) != 13 {
+		return ""
+	}
 
-    for _, digit := range phone {
-        if digit < '0' || digit > '9' {
-            return ""
-        }
-    }
+	for _, digit := range phone {
+		if digit < '0' || digit > '9' {
+			return ""
+		}
+	}
 
-    return phone
+	return phone
 }
 
 // Register all website page routes
 func PageRoutes(router *gin.Engine, db *sql.DB) {
 
-	// Dashboard page
-	router.GET("/", Dashboard(db))
+    // Login page
+    router.GET("/login", func(c *gin.Context) {
+        c.HTML(http.StatusOK, "layout", gin.H{
+            "Title": "Login",
+            "Page":  "Login",
+        })
+    })
 
+    // Dashboard page
+    router.GET("/", middleware.AuthRequired(db), Dashboard(db))
+    router.GET("/dashboard", middleware.AuthRequired(db), Dashboard(db))
+
+	
 	// Students page
-	router.GET("/students", func(c *gin.Context) {
+	router.GET("/students", middleware.AuthRequired(db), func(c *gin.Context) {
+		teacherID, ok := getTeacherID(c)
+		if !ok {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "Authentication required",
+			})
+			return
+		}
+
 		search := c.Query("search")
 		status := c.Query("status")
+		classFilter := c.Query("class")
 
 		searchValue := "%" + search + "%"
 
@@ -66,10 +88,17 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			SELECT id, name, phone, class, school,
 			       subject, monthly_fee, joining_date, status
 			FROM students
-			WHERE (name LIKE ? OR phone LIKE ?)
+			WHERE user_id = ?
+			AND (name LIKE ? OR phone LIKE ?)
 		`
 
-		args := []interface{}{searchValue, searchValue}
+		args := []interface{}{teacherID, searchValue, searchValue}
+
+		// Filter by class
+		if classFilter != "" {
+			query += " AND class = ?"
+			args = append(args, classFilter)
+		}
 
 		// Filter by student status
 		if status == "active" || status == "inactive" {
@@ -84,7 +113,6 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			c.String(http.StatusInternalServerError, "Failed to load students")
 			return
 		}
-
 		defer rows.Close()
 
 		students := []models.Student{}
@@ -117,6 +145,43 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			return
 		}
 
+		// Load available classes for this teacher
+		classRows, err := db.Query(`
+			SELECT DISTINCT class
+			FROM students
+			WHERE user_id = ?
+			  AND TRIM(class) != ''
+			ORDER BY class ASC
+		`, teacherID)
+
+		if err != nil {
+			c.String(http.StatusInternalServerError, "Failed to load classes")
+			return
+		}
+
+		classes := []string{}
+
+		for classRows.Next() {
+			var class string
+
+			if err := classRows.Scan(&class); err != nil {
+				classRows.Close()
+				c.String(http.StatusInternalServerError, "Failed to read classes")
+				return
+			}
+
+			classes = append(classes, class)
+		}
+
+		if err := classRows.Err(); err != nil {
+			classRows.Close()
+			c.String(http.StatusInternalServerError, "Failed to read classes")
+			return
+		}
+
+		classRows.Close()
+
+		// Student statistics
 		var totalStudents, activeStudents, inactiveStudents int
 
 		err = db.QueryRow(`
@@ -125,7 +190,8 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 				COALESCE(SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END), 0),
 				COALESCE(SUM(CASE WHEN status = 'inactive' THEN 1 ELSE 0 END), 0)
 			FROM students
-		`).Scan(
+			WHERE user_id = ?
+		`, teacherID).Scan(
 			&totalStudents,
 			&activeStudents,
 			&inactiveStudents,
@@ -142,15 +208,16 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			"Students":         students,
 			"Search":           search,
 			"Status":           status,
+			"ClassFilter":      classFilter,
+			"Classes":          classes,
 			"TotalStudents":    totalStudents,
 			"ActiveStudents":   activeStudents,
 			"InactiveStudents": inactiveStudents,
 		})
-
 	})
 
 	// Add student page
-	router.GET("/students/add", func(c *gin.Context) {
+	router.GET("/students/add", middleware.AuthRequired(db), func(c *gin.Context) {
 		c.HTML(http.StatusOK, "layout", gin.H{
 			"Title": "Add Student",
 			"Page":  "Add Student",
@@ -158,9 +225,14 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 	})
 
 	// Edit student page
-	router.GET("/students/edit/:id", func(c *gin.Context) {
-		id, err := strconv.Atoi(c.Param("id"))
+	router.GET("/students/edit/:id", middleware.AuthRequired(db), func(c *gin.Context) {
+		teacherID, ok := getTeacherID(c)
+		if !ok {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Authentication required"})
+			return
+		}
 
+		id, err := strconv.Atoi(c.Param("id"))
 		if err != nil || id <= 0 {
 			c.String(http.StatusBadRequest, "Invalid student ID")
 			return
@@ -169,11 +241,11 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		var student models.Student
 
 		err = db.QueryRow(`
-			SELECT id, name, phone, class, school,
-			       subject, monthly_fee, joining_date, status
-			FROM students
-			WHERE id = ?
-		`, id).Scan(
+        SELECT id, name, phone, class, school,
+               subject, monthly_fee, joining_date, status
+        FROM students
+        WHERE id = ? AND user_id = ?
+    `, id, teacherID).Scan(
 			&student.ID,
 			&student.Name,
 			&student.Phone,
@@ -201,9 +273,15 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			"Student": student,
 		})
 	})
-
 	// Student details page
-	router.GET("/students/:id", func(c *gin.Context) {
+	router.GET("/students/:id", middleware.AuthRequired(db), func(c *gin.Context) {
+		teacherID, ok := getTeacherID(c)
+		if !ok {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "Authentication required",
+			})
+			return
+		}
 
 		id, err := strconv.Atoi(c.Param("id"))
 		if err != nil || id <= 0 {
@@ -215,11 +293,11 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		var student models.Student
 
 		err = db.QueryRow(`
-				SELECT id, name, phone, class, school,
-				       subject, monthly_fee, joining_date, status
-				FROM students
-				WHERE id = ?
-			`, id).Scan(
+    SELECT id, name, phone, class, school,
+           subject, monthly_fee, joining_date, status
+    FROM students
+    WHERE id = ? AND user_id = ?
+`, id, teacherID).Scan(
 			&student.ID,
 			&student.Name,
 			&student.Phone,
@@ -500,8 +578,16 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		})
 	})
 
+
 	// Export Monthly Dues as CSV
-	router.GET("/dues/export", func(c *gin.Context) {
+	router.GET("/dues/export", middleware.AuthRequired(db), func(c *gin.Context) {
+		teacherID, ok := getTeacherID(c)
+		if !ok {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "Authentication required",
+			})
+			return
+		}
 
 		now := time.Now()
 
@@ -541,6 +627,7 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 			statusFilter = "All"
 		}
 
+		// Load only this teacher's students and payment allocations
 		rows, err := db.Query(`
 			SELECT
 				s.id,
@@ -558,14 +645,17 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 					SUM(pa.amount) AS paid_amount
 				FROM payment_allocations pa
 				JOIN payments p ON p.id = pa.payment_id
+				JOIN students ps ON ps.id = p.student_id
 				WHERE pa.month = ?
 				  AND pa.year = ?
+				  AND ps.user_id = ?
 				GROUP BY p.student_id, pa.month, pa.year
 			) monthly_paid
 				ON monthly_paid.student_id = s.id
 			WHERE s.status = 'active'
+			  AND s.user_id = ?
 			ORDER BY s.name ASC
-		`, month, year)
+		`, month, year, teacherID, teacherID)
 
 		if err != nil {
 			c.String(http.StatusInternalServerError, "Failed to load dues")
@@ -661,8 +751,18 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		}
 	})
 
+
+
 	// Monthly Due Management page
-	router.GET("/dues", func(c *gin.Context) {
+	router.GET("/dues", middleware.AuthRequired(db), func(c *gin.Context) {
+		teacherID, ok := getTeacherID(c)
+		if !ok {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "Authentication required",
+			})
+			return
+		}
+
 		now := time.Now()
 
 		month := int(now.Month())
@@ -693,30 +793,33 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		}
 
 		rows, err := db.Query(`
-    SELECT
-        s.id,
-        s.name,
-        s.phone,
-        s.class,
-        s.monthly_fee,
-        COALESCE(monthly_paid.paid_amount, 0) AS paid_amount
-    FROM students s
-    LEFT JOIN (
-        SELECT
-            p.student_id,
-            pa.month,
-            pa.year,
-            SUM(pa.amount) AS paid_amount
-        FROM payment_allocations pa
-        JOIN payments p ON p.id = pa.payment_id
-        WHERE pa.month = ?
-          AND pa.year = ?
-        GROUP BY p.student_id, pa.month, pa.year
-    ) monthly_paid
-        ON monthly_paid.student_id = s.id
-    WHERE s.status = 'active'
-    ORDER BY s.name ASC
-`, month, year)
+			SELECT
+				s.id,
+				s.name,
+				s.phone,
+				s.class,
+				s.monthly_fee,
+				COALESCE(monthly_paid.paid_amount, 0) AS paid_amount
+			FROM students s
+			LEFT JOIN (
+				SELECT
+					p.student_id,
+					pa.month,
+					pa.year,
+					SUM(pa.amount) AS paid_amount
+				FROM payment_allocations pa
+				JOIN payments p ON p.id = pa.payment_id
+				JOIN students ps ON ps.id = p.student_id
+				WHERE pa.month = ?
+				  AND pa.year = ?
+				  AND ps.user_id = ?
+				GROUP BY p.student_id, pa.month, pa.year
+			) monthly_paid
+				ON monthly_paid.student_id = s.id
+			WHERE s.status = 'active'
+			  AND s.user_id = ?
+			ORDER BY s.name ASC
+		`, month, year, teacherID, teacherID)
 
 		if err != nil {
 			c.String(http.StatusInternalServerError, "Failed to load monthly dues")
@@ -726,31 +829,31 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 		defer rows.Close()
 
 		type DueStudent struct {
-    	ID              int
-    	Name            string
-    	Phone           string
-    	Class           string
-    	MonthlyFee      int
-    	PaidAmount      int
-    	DueAmount       int
-    	Status          string
-    	ReminderMessage string
-		WhatsAppURL     string
-	}
+			ID              int
+			Name            string
+			Phone           string
+			Class           string
+			MonthlyFee      int
+			PaidAmount      int
+			DueAmount       int
+			Status          string
+			ReminderMessage string
+			WhatsAppURL     string
+		}
 
 		statusFilter := c.Query("status")
 
 		if statusFilter != "Paid" &&
 			statusFilter != "Partial" &&
 			statusFilter != "Unpaid" &&
-            statusFilter != "Reminder" {
+			statusFilter != "Reminder" {
 			statusFilter = "All"
 		}
+
 		students := []DueStudent{}
 
 		var totalFee, totalPaid, totalDue int
 
-		// Reminder summary counters
 		var unpaidCount, partialCount, paidCount, totalReminderCount int
 
 		for rows.Next() {
@@ -784,54 +887,52 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 				student.Status = "Unpaid"
 			}
 
-			// Count payment reminders
 			switch student.Status {
 			case "Unpaid":
-			    unpaidCount++
-			    totalReminderCount++
+				unpaidCount++
+				totalReminderCount++
 
 			case "Partial":
-			    partialCount++
-			    totalReminderCount++
+				partialCount++
+				totalReminderCount++
 
 			case "Paid":
-			    paidCount++
+				paidCount++
 			}
 
-			// Apply payment status filter
-if statusFilter == "Reminder" {
-    if student.Status == "Paid" {
-        continue
-    }
-} else if statusFilter != "All" && student.Status != statusFilter {
-    continue
-}
+			if statusFilter == "Reminder" {
+				if student.Status == "Paid" {
+					continue
+				}
+			} else if statusFilter != "All" && student.Status != statusFilter {
+				continue
+			}
 
 			// Generate payment reminder message
-						if student.DueAmount > 0 {
- 						   student.ReminderMessage = "Assalamu Alaikum " + student.Name +
-  						      ", your tuition fee of Tk " +
-  						      strconv.Itoa(student.DueAmount) +
-  						      " for " + time.Month(month).String() +
-   						     " " + strconv.Itoa(year) +
-   						     " is due. Please pay soon. Thank you."
-						}
+			if student.DueAmount > 0 {
+				student.ReminderMessage = "Assalamu Alaikum " + student.Name +
+					", your tuition fee of Tk " +
+					strconv.Itoa(student.DueAmount) +
+					" for " + time.Month(month).String() +
+					" " + strconv.Itoa(year) +
+					" is due. Please pay soon. Thank you."
+			}
 
 			// Generate WhatsApp URL
-whatsappNumber := strings.NewReplacer(
-    " ", "",
-    "-", "",
-    "(", "",
-    ")", "",
-    "+", "",
-    ".", "",
-).Replace(strings.TrimSpace(student.Phone))
+			whatsappNumber := strings.NewReplacer(
+				" ", "",
+				"-", "",
+				"(", "",
+				")", "",
+				"+", "",
+				".", "",
+			).Replace(strings.TrimSpace(student.Phone))
 
-if student.DueAmount > 0 && whatsappNumber != "" {
-    student.WhatsAppURL = "https://wa.me/" +
-        whatsappNumber +
-        "?text=" + url.QueryEscape(student.ReminderMessage)
-}
+			if student.DueAmount > 0 && whatsappNumber != "" {
+				student.WhatsAppURL = "https://wa.me/" +
+					whatsappNumber +
+					"?text=" + url.QueryEscape(student.ReminderMessage)
+			}
 
 			totalFee += student.MonthlyFee
 			totalPaid += student.PaidAmount
@@ -845,40 +946,42 @@ if student.DueAmount > 0 && whatsappNumber != "" {
 			return
 		}
 
-		// Get total payment records
-var totalPayments int
+		// Get total payment records belonging to this teacher
+		var totalPayments int
 
-err = db.QueryRow(`
-    SELECT COUNT(*) FROM payments
-`).Scan(&totalPayments)
+		err = db.QueryRow(`
+			SELECT COUNT(*)
+			FROM payments p
+			JOIN students s ON p.student_id = s.id
+			WHERE s.user_id = ?
+		`, teacherID).Scan(&totalPayments)
 
-if err != nil {
-    c.String(http.StatusInternalServerError, "Failed to load payment count")
-    return
-}
+		if err != nil {
+			c.String(http.StatusInternalServerError, "Failed to load payment count")
+			return
+		}
 
-// Calculate Monthly Payment Overview
-totalStudents := totalReminderCount + paidCount
+		totalStudents := totalReminderCount + paidCount
 
 		c.HTML(http.StatusOK, "layout", gin.H{
-			"Title":         "Monthly Dues",
-			"Page":          "Monthly Dues",
-			"Month":         time.Month(month).String(),
-			"Year":          year,
-			"SelectedMonth": month,
-			"SelectedYear":  year,
-			"Years":         []int{2025, 2026, 2027, 2028, 2029, 2030},
-			"Students":      students,
-			"TotalFee":      totalFee,
-			"TotalPaid":     totalPaid,
-			"TotalDue":      totalDue,
-			"StatusFilter":  statusFilter,
+			"Title":              "Monthly Dues",
+			"Page":               "Monthly Dues",
+			"Month":              time.Month(month).String(),
+			"Year":               year,
+			"SelectedMonth":      month,
+			"SelectedYear":       year,
+			"Years":              []int{2025, 2026, 2027, 2028, 2029, 2030},
+			"Students":           students,
+			"TotalFee":           totalFee,
+			"TotalPaid":          totalPaid,
+			"TotalDue":           totalDue,
+			"StatusFilter":       statusFilter,
 			"UnpaidCount":        unpaidCount,
 			"PartialCount":       partialCount,
 			"PaidCount":          paidCount,
 			"TotalReminderCount": totalReminderCount,
-			"TotalPayments": totalPayments,
-			"TotalStudents": totalStudents,
+			"TotalPayments":      totalPayments,
+			"TotalStudents":      totalStudents,
 		})
 	})
 
@@ -1053,21 +1156,32 @@ totalStudents := totalReminderCount + paidCount
 		c.FileAttachment(backupPath, filename)
 	})
 
+	
 	// Payments page
-	router.GET("/payments", func(c *gin.Context) {
+	router.GET("/payments", middleware.AuthRequired(db), func(c *gin.Context) {
+		teacherID, ok := getTeacherID(c)
+		if !ok {
+			c.JSON(http.StatusUnauthorized, gin.H{
+				"error": "Authentication required",
+			})
+			return
+		}
+
 		currentTime := time.Now()
 		currentMonth := int(currentTime.Month())
 		currentYear := currentTime.Year()
 
+		// Load payments belonging to this teacher
 		rows, err := db.Query(`
 			SELECT
 				p.id, p.student_id, p.amount, p.payment_date,
 				p.month, p.year, p.note,
-				COALESCE(s.name, 'Unknown')
+				s.name
 			FROM payments p
-			LEFT JOIN students s ON p.student_id = s.id
+			JOIN students s ON p.student_id = s.id
+			WHERE s.user_id = ?
 			ORDER BY p.id DESC
-		`)
+		`, teacherID)
 
 		if err != nil {
 			c.String(http.StatusInternalServerError, "Failed to load payments")
@@ -1112,34 +1226,42 @@ totalStudents := totalReminderCount + paidCount
 		var totalPayments int
 		var totalCollection, monthlyCollection int
 
+		// Payment statistics for this teacher
 		err = db.QueryRow(`
-			SELECT COUNT(*), COALESCE(SUM(amount), 0)
-			FROM payments
-		`).Scan(&totalPayments, &totalCollection)
+			SELECT COUNT(*), COALESCE(SUM(p.amount), 0)
+			FROM payments p
+			JOIN students s ON p.student_id = s.id
+			WHERE s.user_id = ?
+		`, teacherID).Scan(&totalPayments, &totalCollection)
 
 		if err != nil {
 			c.String(http.StatusInternalServerError, "Failed to load payment statistics")
 			return
 		}
 
+		// Current month's collection for this teacher
 		err = db.QueryRow(`
-			SELECT COALESCE(SUM(amount), 0)
-			FROM payments
-			WHERE month = ? AND year = ?
-		`, currentMonth, currentYear).Scan(&monthlyCollection)
+			SELECT COALESCE(SUM(p.amount), 0)
+			FROM payments p
+			JOIN students s ON p.student_id = s.id
+			WHERE p.month = ?
+			  AND p.year = ?
+			  AND s.user_id = ?
+		`, currentMonth, currentYear, teacherID).Scan(&monthlyCollection)
 
 		if err != nil {
 			c.String(http.StatusInternalServerError, "Failed to load monthly collection")
 			return
 		}
 
-		// Load students for the payment form
+		// Load only this teacher's students for the payment form
 		studentRows, err := db.Query(`
 			SELECT id, name, phone, class, school,
 			       subject, monthly_fee, joining_date, status
 			FROM students
+			WHERE user_id = ?
 			ORDER BY name
-		`)
+		`, teacherID)
 
 		if err != nil {
 			c.String(http.StatusInternalServerError, "Failed to load students")

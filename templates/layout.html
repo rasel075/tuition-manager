@@ -27,137 +27,158 @@
 
 <body class="bg-slate-50 text-slate-800">
 
-    <div class="min-h-screen flex">
+    {{if eq .Page "Login"}}
 
-        <!-- Sidebar -->
-        <aside class="w-64 bg-sidebar text-white hidden md:flex flex-col">
+        <!-- Login Page: Standalone Layout -->
+        {{template "login-content" .}}
 
-            <div class="p-6 border-b border-slate-700">
-                <h1 class="text-2xl font-bold text-blue-400">
-                    Tuition Manager
-                </h1>
-                <p class="text-xs text-slate-400 mt-1">
-                    Student & Fee Management
-                </p>
-            </div>
+    {{else}}
 
-            
+        <!-- Dashboard Layout -->
+        <div class="min-h-screen flex">
 
-<nav class="flex-1 p-4 space-y-3">
+            <!-- Sidebar -->
+            <aside class="w-64 bg-sidebar text-white hidden md:flex flex-col">
 
-    <!-- Dashboard -->
-    <a href="/"
-       class="block px-4 py-3 rounded-lg border transition-all duration-200
-       {{if eq .Page "Dashboard"}}border-purple-500 bg-purple-500/10 text-white shadow-[0_0_12px_rgba(139,92,246,0.15)]{{else}}border-transparent text-slate-300 hover:border-purple-500 hover:text-white{{end}}">
-        Dashboard
-    </a>
-
-    <!-- Students -->
-    <a href="/students"
-       class="block px-4 py-3 rounded-lg border transition-all duration-200
-       {{if eq .Page "Students"}}border-purple-500 bg-purple-500/10 text-white shadow-[0_0_12px_rgba(139,92,246,0.15)]{{else}}border-transparent text-slate-300 hover:border-purple-500 hover:text-white{{end}}">
-        Students
-    </a>
-
-    <!-- Add Student -->
-    <a href="/students/add"
-       class="block px-4 py-3 rounded-lg border transition-all duration-200
-       {{if eq .Page "Add Student"}}border-purple-500 bg-purple-500/10 text-white shadow-[0_0_12px_rgba(139,92,246,0.15)]{{else}}border-transparent text-slate-300 hover:border-purple-500 hover:text-white{{end}}">
-        Add Student
-    </a>
-
-    <!-- Payments -->
-    <a href="/payments"
-       class="block px-4 py-3 rounded-lg border transition-all duration-200
-       {{if eq .Page "Payments"}}border-purple-500 bg-purple-500/10 text-white shadow-[0_0_12px_rgba(139,92,246,0.15)]{{else}}border-transparent text-slate-300 hover:border-purple-500 hover:text-white{{end}}">
-        Payments
-    </a>
-
-    <!-- Monthly Dues -->
-    <a href="/dues"
-       class="block px-4 py-3 rounded-lg border transition-all duration-200
-       {{if eq .Page "Monthly Dues"}}border-purple-500 bg-purple-500/10 text-white shadow-[0_0_12px_rgba(139,92,246,0.15)]{{else}}border-transparent text-slate-300 hover:border-purple-500 hover:text-white{{end}}">
-        Monthly Dues
-    </a>
-
-    <!-- Reports -->
-    <a href="/reports"
-       class="block px-4 py-3 rounded-lg border transition-all duration-200
-       {{if eq .Page "Reports"}}border-purple-500 bg-purple-500/10 text-white shadow-[0_0_12px_rgba(139,92,246,0.15)]{{else}}border-transparent text-slate-300 hover:border-purple-500 hover:text-white{{end}}">
-        Reports
-    </a>
-
-    <!-- Database Backup -->
-    <a href="/backup"
-       class="block px-4 py-3 rounded-lg border transition-all duration-200
-       {{if eq .Page "Database Backup"}}border-purple-500 bg-purple-500/10 text-white shadow-[0_0_12px_rgba(139,92,246,0.15)]{{else}}border-transparent text-slate-300 hover:border-purple-500 hover:text-white{{end}}">
-        Database Backup
-    </a>
-
-</nav>
-
-
-            <div class="p-4 border-t border-slate-700">
-                <p class="text-sm text-slate-400">
-                    Tuition Manager v1.0
-                </p>
-            </div>
-
-        </aside>
-
-        <!-- Main Content -->
-        <main class="flex-1 min-w-0">
-
-            <!-- Top Navbar -->
-            <header class="bg-white border-b border-slate-200 px-6 py-4 flex justify-between items-center">
-
-                <div>
-                    <h2 class="text-xl font-semibold">
-                        {{.Page}}
-                    </h2>
-                    <p class="text-sm text-slate-500">
-                        Welcome to Tuition Manager
+                <div class="p-6 border-b border-slate-700">
+                    <h1 class="text-2xl font-bold text-blue-400">
+                        Tuition Manager
+                    </h1>
+                    <p class="text-xs text-slate-400 mt-1">
+                        Student & Fee Management
                     </p>
                 </div>
 
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold">
-                        A
-                    </div>
-                    <div class="hidden sm:block">
-                        <p class="text-sm font-semibold">Admin</p>
-                        <p class="text-xs text-slate-500">Administrator</p>
-                    </div>
+                <!-- Navigation -->
+                <nav class="flex-1 p-4 space-y-3">
+
+                    <!-- Dashboard -->
+                    <a href="/"
+                       class="block px-4 py-3 rounded-lg border transition-all duration-200
+                       {{if eq .Page "Dashboard"}}border-purple-500 bg-purple-500/10 text-white shadow-[0_0_12px_rgba(139,92,246,0.15)]{{else}}border-transparent text-slate-300 hover:border-purple-500 hover:text-white{{end}}">
+                        Dashboard
+                    </a>
+
+                    <!-- Students -->
+                    <a href="/students"
+                       class="block px-4 py-3 rounded-lg border transition-all duration-200
+                       {{if eq .Page "Students"}}border-purple-500 bg-purple-500/10 text-white shadow-[0_0_12px_rgba(139,92,246,0.15)]{{else}}border-transparent text-slate-300 hover:border-purple-500 hover:text-white{{end}}">
+                        Students
+                    </a>
+
+                    <!-- Add Student -->
+                    <a href="/students/add"
+                       class="block px-4 py-3 rounded-lg border transition-all duration-200
+                       {{if eq .Page "Add Student"}}border-purple-500 bg-purple-500/10 text-white shadow-[0_0_12px_rgba(139,92,246,0.15)]{{else}}border-transparent text-slate-300 hover:border-purple-500 hover:text-white{{end}}">
+                        Add Student
+                    </a>
+
+                    <!-- Payments -->
+                    <a href="/payments"
+                       class="block px-4 py-3 rounded-lg border transition-all duration-200
+                       {{if eq .Page "Payments"}}border-purple-500 bg-purple-500/10 text-white shadow-[0_0_12px_rgba(139,92,246,0.15)]{{else}}border-transparent text-slate-300 hover:border-purple-500 hover:text-white{{end}}">
+                        Payments
+                    </a>
+
+                    <!-- Monthly Dues -->
+                    <a href="/dues"
+                       class="block px-4 py-3 rounded-lg border transition-all duration-200
+                       {{if eq .Page "Monthly Dues"}}border-purple-500 bg-purple-500/10 text-white shadow-[0_0_12px_rgba(139,92,246,0.15)]{{else}}border-transparent text-slate-300 hover:border-purple-500 hover:text-white{{end}}">
+                        Monthly Dues
+                    </a>
+
+                    <!-- Reports -->
+                    <a href="/reports"
+                       class="block px-4 py-3 rounded-lg border transition-all duration-200
+                       {{if eq .Page "Reports"}}border-purple-500 bg-purple-500/10 text-white shadow-[0_0_12px_rgba(139,92,246,0.15)]{{else}}border-transparent text-slate-300 hover:border-purple-500 hover:text-white{{end}}">
+                        Reports
+                    </a>
+
+                    <!-- Database Backup -->
+                    <a href="/backup"
+                       class="block px-4 py-3 rounded-lg border transition-all duration-200
+                       {{if eq .Page "Database Backup"}}border-purple-500 bg-purple-500/10 text-white shadow-[0_0_12px_rgba(139,92,246,0.15)]{{else}}border-transparent text-slate-300 hover:border-purple-500 hover:text-white{{end}}">
+                        Database Backup
+                    </a>
+
+                </nav>
+
+                <!-- Sidebar Footer -->
+                <div class="p-4 border-t border-slate-700">
+                    <p class="text-sm text-slate-400">
+                        Tuition Manager v1.0
+                    </p>
                 </div>
 
-            </header>
+            </aside>
+
+            <!-- Main Content -->
+            <main class="flex-1 min-w-0">
+
+                <!-- Top Navbar -->
+                <header class="bg-white border-b border-slate-200 px-6 py-4 flex justify-between items-center">
+
+                    <div>
+                        <h2 class="text-xl font-semibold">
+                            {{.Page}}
+                        </h2>
+                        <p class="text-sm text-slate-500">
+                            Welcome to Tuition Manager
+                        </p>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold">
+                            A
+                        </div>
+
+                        <div class="hidden sm:block">
+                            <p class="text-sm font-semibold">Admin</p>
+                            <p class="text-xs text-slate-500">Administrator</p>
+                        </div>
+                    </div>
+
+                </header>
 
                 <!-- Page Content -->
-<section class="p-6">
-    {{if eq .Page "Dashboard"}}
-        {{template "dashboard-content" .}}
-    {{else if eq .Page "Students"}}
-        {{template "students-content" .}}
-    {{else if eq .Page "Add Student"}}
-        {{template "add-student-content" .}}
-    {{else if eq .Page "Payments"}}
-        {{template "payments-content" .}}
-    {{else if eq .Page "Reports"}}
-        {{template "reports-content" .}}
-    {{else if eq .Page "Payment Receipt"}}
-        {{template "payment-receipt-content" .}}
-    {{else if eq .Page "Monthly Dues"}}
-        {{template "dues-content" .}}
-    {{else if eq .Page "Edit Student"}}
-        {{template "edit-student-content" .}}
-    {{else if eq .Page "Student Details"}}
-        {{template "student-details-content" .}}
+                <section class="p-6">
+
+                    {{if eq .Page "Dashboard"}}
+                        {{template "dashboard-content" .}}
+
+                    {{else if eq .Page "Students"}}
+                        {{template "students-content" .}}
+
+                    {{else if eq .Page "Add Student"}}
+                        {{template "add-student-content" .}}
+
+                    {{else if eq .Page "Payments"}}
+                        {{template "payments-content" .}}
+
+                    {{else if eq .Page "Reports"}}
+                        {{template "reports-content" .}}
+
+                    {{else if eq .Page "Payment Receipt"}}
+                        {{template "payment-receipt-content" .}}
+
+                    {{else if eq .Page "Monthly Dues"}}
+                        {{template "dues-content" .}}
+
+                    {{else if eq .Page "Edit Student"}}
+                        {{template "edit-student-content" .}}
+
+                    {{else if eq .Page "Student Details"}}
+                        {{template "student-details-content" .}}
+
+                    {{end}}
+
+                </section>
+
+            </main>
+
+        </div>
+
     {{end}}
-</section>
-
-        </main>
-
-    </div>
 
 </body>
 </html>
