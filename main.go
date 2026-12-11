@@ -2,6 +2,8 @@ package main
 
 import (
 	"log"
+	"time"
+
 
 	"tuition-manager/database"
 	"tuition-manager/handlers"
@@ -49,7 +51,11 @@ func main() {
 		auth.POST("/logout", authHandler.Logout)
 
 		// Forgot Password
-		auth.POST("/forgot-password", authHandler.ForgotPassword)
+		auth.POST(
+    "/forgot-password",
+    middleware.RateLimit(5, 15*time.Minute),
+    authHandler.ForgotPassword,
+)
 
 		// Reset Password
 		auth.POST("/reset-password", authHandler.ResetPassword)
