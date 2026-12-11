@@ -20,13 +20,7 @@ func SendPasswordResetEmail(toEmail, resetLink string) error {
 	host := os.Getenv("SMTP_HOST")
 	port := os.Getenv("SMTP_PORT")
 
-	fmt.Printf(
-    "SMTP DEBUG: email_configured=%t host=%s port=%s password_length=%d\n",
-    fromEmail != "",
-    host,
-    port,
-    len(appPassword),
-)
+	
 
 	if host == "" {
 		host = "smtp.gmail.com"
