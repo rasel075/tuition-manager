@@ -1,17 +1,47 @@
 
-# SQLite database
+# Executable files
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Go build files
+/bin/
+/dist/
+*.out
+*.test
+
+# SQLite database files
 *.db
 *.db-shm
 *.db-wal
+*.sqlite
+*.sqlite3
 
-# Database backups
-backups/
+# Backup files
+/backups/
 
-# Go build files
-*.exe
-*.test
-
-# Environment files
+# Environment variables and secrets
 .env
 .env.*
 !.env.example
+
+# Logs
+*.log
+logs/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+tmp/
+temp/
+*.tmp

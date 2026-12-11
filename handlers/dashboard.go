@@ -1,76 +1,86 @@
-
 package handlers
 
 import (
-    "database/sql"
-    "net/http"
-    "time"
+	"database/sql"
+	"net/http"
+	"time"
 
-    "github.com/gin-gonic/gin"
-    "tuition-manager/models"
+	"github.com/gin-gonic/gin"
+	"tuition-manager/models"
 )
 
 func Dashboard(db *sql.DB) gin.HandlerFunc {
-    return func(c *gin.Context) {
+	return func(c *gin.Context) {
+		teacherID, ok := getTeacherID(c)
+if !ok {
+    c.JSON(http.StatusUnauthorized, gin.H{
+        "error": "Authentication required",
+    })
+    return
+}
 
-        // Get current month and year
-        now := time.Now()
-        month := int(now.Month())
-        year := now.Year()
+		// Get current month and year
+		now := time.Now()
+		month := int(now.Month())
+		year := now.Year()
 
-        // Total Students
-        var totalStudents int
+		// Total Students
+		var totalStudents int
 
-        err := db.QueryRow(`
+		err := db.QueryRow(`
             SELECT COUNT(*) FROM students
-        `).Scan(&totalStudents)
+            WHERE user_id = ?
+        `, teacherID).Scan(&totalStudents)
 
-        if err != nil {
-            c.JSON(http.StatusInternalServerError, gin.H{
-                "error": err.Error(),
-            })
-            return
-        }
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": err.Error(),
+			})
+			return
+		}
 
-        // Monthly Income
-        var monthlyIncome int
+		// Monthly Income
+		var monthlyIncome int
 
-        err = db.QueryRow(`
-            SELECT COALESCE(SUM(amount), 0)
-            FROM payments
-            WHERE month = ? AND year = ?
-        `, month, year).Scan(&monthlyIncome)
+		err = db.QueryRow(`
+    SELECT COALESCE(SUM(p.amount), 0)
+    FROM payments p
+    JOIN students s ON s.id = p.student_id
+    WHERE p.month = ? AND p.year = ?
+    AND s.user_id = ?
+`, month, year, teacherID).Scan(&monthlyIncome)
 
-        if err != nil {
-            c.JSON(http.StatusInternalServerError, gin.H{
-                "error": err.Error(),
-            })
-            return
-        }
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": err.Error(),
+			})
+			return
+		}
 
-        // Paid Students
-        var paidStudents int
+		// Paid Students
+		var paidStudents int
 
-        err = db.QueryRow(`
-            SELECT COUNT(DISTINCT p.student_id)
-            FROM payments p
-            JOIN students s ON s.id = p.student_id
-            WHERE p.month = ?
-            AND p.year = ?
-            AND s.status = 'active'
-        `, month, year).Scan(&paidStudents)
+		err = db.QueryRow(`
+    SELECT COUNT(DISTINCT p.student_id)
+    FROM payments p
+    JOIN students s ON s.id = p.student_id
+    WHERE p.month = ?
+    AND p.year = ?
+    AND s.status = 'active'
+    AND s.user_id = ?
+`, month, year, teacherID).Scan(&paidStudents)
 
-        if err != nil {
-            c.JSON(http.StatusInternalServerError, gin.H{
-                "error": err.Error(),
-            })
-            return
-        }
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": err.Error(),
+			})
+			return
+		}
 
-        // Total Due for Current Month
-        var totalDue int
+		// Total Due for Current Month
+		var totalDue int
 
-        err = db.QueryRow(`
+		err = db.QueryRow(`
             SELECT COALESCE(
                 SUM(
                     CASE
@@ -88,131 +98,135 @@ func Dashboard(db *sql.DB) gin.HandlerFunc {
                 GROUP BY student_id
             ) p ON s.id = p.student_id
             WHERE s.status = 'active'
-        `, month, year).Scan(&totalDue)
+			AND s.user_id = ?
+        `, month, year, teacherID).Scan(&totalDue)
 
-        if err != nil {
-            c.JSON(http.StatusInternalServerError, gin.H{
-                "error": err.Error(),
-            })
-            return
-        }
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": err.Error(),
+			})
+			return
+		}
 
-        // Get Recent Students
-        rows, err := db.Query(`
-            SELECT id, name, phone, class, school,
-                   subject, monthly_fee, joining_date, status
-            FROM students
-            ORDER BY id DESC
-            LIMIT 5
-        `)
+		// Get Recent Students
+		rows, err := db.Query(`
+    SELECT id, name, phone, class, school,
+           subject, monthly_fee, joining_date, status
+    FROM students
+    WHERE user_id = ?
+    ORDER BY id DESC
+    LIMIT 5
+`, teacherID)
 
-        if err != nil {
-            c.JSON(http.StatusInternalServerError, gin.H{
-                "error": err.Error(),
-            })
-            return
-        }
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": err.Error(),
+			})
+			return
+		}
 
-        recentStudents := []models.Student{}
+		recentStudents := []models.Student{}
 
-        for rows.Next() {
-            var s models.Student
+		for rows.Next() {
+			var s models.Student
 
-            err := rows.Scan(
-                &s.ID,
-                &s.Name,
-                &s.Phone,
-                &s.Class,
-                &s.School,
-                &s.Subject,
-                &s.MonthlyFee,
-                &s.JoiningDate,
-                &s.Status,
-            )
+			err := rows.Scan(
+				&s.ID,
+				&s.Name,
+				&s.Phone,
+				&s.Class,
+				&s.School,
+				&s.Subject,
+				&s.MonthlyFee,
+				&s.JoiningDate,
+				&s.Status,
+			)
 
-            if err != nil {
-                rows.Close()
-                c.JSON(http.StatusInternalServerError, gin.H{
-                    "error": err.Error(),
-                })
-                return
-            }
+			if err != nil {
+				rows.Close()
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"error": err.Error(),
+				})
+				return
+			}
 
-            recentStudents = append(recentStudents, s)
-        }
+			recentStudents = append(recentStudents, s)
+		}
 
-        if err := rows.Err(); err != nil {
-            rows.Close()
-            c.JSON(http.StatusInternalServerError, gin.H{
-                "error": err.Error(),
-            })
-            return
-        }
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": err.Error(),
+			})
+			return
+		}
 
-        rows.Close()
+		rows.Close()
 
-        // Get Recent Payments
-        paymentRows, err := db.Query(`
-            SELECT id, student_id, amount,
-                   payment_date, month, year, note
-            FROM payments
-            ORDER BY payment_date DESC, id DESC
-            LIMIT 5
-        `)
+		// Get Recent Payments
+		paymentRows, err := db.Query(`
+    SELECT p.id, p.student_id, p.amount,
+           p.payment_date, p.month, p.year, p.note
+    FROM payments p
+    JOIN students s ON s.id = p.student_id
+    WHERE s.user_id = ?
+    ORDER BY p.payment_date DESC, p.id DESC
+    LIMIT 5
+`, teacherID)
 
-        if err != nil {
-            c.JSON(http.StatusInternalServerError, gin.H{
-                "error": err.Error(),
-            })
-            return
-        }
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": err.Error(),
+			})
+			return
+		}
 
-        recentPayments := []models.Payment{}
+		recentPayments := []models.Payment{}
 
-        for paymentRows.Next() {
-            var p models.Payment
+		for paymentRows.Next() {
+			var p models.Payment
 
-            err := paymentRows.Scan(
-                &p.ID,
-                &p.StudentID,
-                &p.Amount,
-                &p.PaymentDate,
-                &p.Month,
-                &p.Year,
-                &p.Note,
-            )
+			err := paymentRows.Scan(
+				&p.ID,
+				&p.StudentID,
+				&p.Amount,
+				&p.PaymentDate,
+				&p.Month,
+				&p.Year,
+				&p.Note,
+			)
 
-            if err != nil {
-                paymentRows.Close()
-                c.JSON(http.StatusInternalServerError, gin.H{
-                    "error": err.Error(),
-                })
-                return
-            }
+			if err != nil {
+				paymentRows.Close()
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"error": err.Error(),
+				})
+				return
+			}
 
-            recentPayments = append(recentPayments, p)
-        }
+			recentPayments = append(recentPayments, p)
+		}
 
-        if err := paymentRows.Err(); err != nil {
-            paymentRows.Close()
-            c.JSON(http.StatusInternalServerError, gin.H{
-                "error": err.Error(),
-            })
-            return
-        }
+		if err := paymentRows.Err(); err != nil {
+			paymentRows.Close()
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": err.Error(),
+			})
+			return
+		}
 
-        paymentRows.Close()
+		paymentRows.Close()
 
-        // Render Dashboard
-        c.HTML(http.StatusOK, "layout", gin.H{
-            "Title":          "Dashboard",
-            "Page":           "Dashboard",
-            "TotalStudents":  totalStudents,
-            "MonthlyIncome":  monthlyIncome,
-            "PaidStudents":   paidStudents,
-            "TotalDue":       totalDue,
-            "RecentStudents": recentStudents,
-            "RecentPayments": recentPayments,
-        })
-    }
+		// Render Dashboard
+renderPage(c, http.StatusOK, gin.H{
+    "Title":          "Dashboard",
+    "Page":           "Dashboard",
+    "TotalStudents":  totalStudents,
+    "MonthlyIncome":  monthlyIncome,
+    "PaidStudents":   paidStudents,
+    "TotalDue":       totalDue,
+    "RecentStudents": recentStudents,
+    "RecentPayments": recentPayments,
+})
+	}
 }

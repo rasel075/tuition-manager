@@ -1,0 +1,103 @@
+
+{{define "reports-content"}}
+<div class="space-y-6">
+
+    <!-- Page Header -->
+    <div>
+        <h1 class="text-2xl font-bold text-slate-800">
+            Reports & Analytics
+        </h1>
+        <p class="text-slate-500 mt-1">
+            Overview of your tuition business performance.
+        </p>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-sm text-slate-500">Total Collection</p>
+            <h2 class="text-2xl font-bold text-green-600 mt-2">
+                ৳{{.TotalCollection}}
+            </h2>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-sm text-slate-500">Total Payments</p>
+            <h2 class="text-2xl font-bold text-blue-600 mt-2">
+                {{.TotalPayments}}
+            </h2>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-sm text-slate-500">Active Students</p>
+            <h2 class="text-2xl font-bold text-purple-600 mt-2">
+                {{.ActiveStudents}}
+            </h2>
+        </div>
+
+    </div>
+
+    <!-- Monthly Collection Report -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
+
+        <div class="p-6 border-b border-slate-200">
+            <h2 class="text-lg font-semibold text-slate-800">
+                Monthly Collection Report
+            </h2>
+            <p class="text-sm text-slate-500 mt-1">
+                Payment collection for the last six months.
+            </p>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left">
+
+                <thead class="bg-slate-50 text-slate-500 text-sm">
+                    <tr>
+                        <th class="px-6 py-4">Month</th>
+                        <th class="px-6 py-4">Year</th>
+                        <th class="px-6 py-4">Total Collection</th>
+                        <th class="px-6 py-4">Payment Count</th>
+                    </tr>
+                </thead>
+
+                <tbody class="divide-y divide-slate-100">
+
+                    {{range .MonthlyReports}}
+                    <tr class="hover:bg-slate-50">
+
+                        <td class="px-6 py-4 font-medium text-slate-800">
+                            {{.Month}}
+                        </td>
+
+                        <td class="px-6 py-4 text-slate-600">
+                            {{.Year}}
+                        </td>
+
+                        <td class="px-6 py-4 font-semibold text-green-600">
+                            ৳{{.Total}}
+                        </td>
+
+                        <td class="px-6 py-4 text-slate-600">
+                            {{.PaymentCount}}
+                        </td>
+
+                    </tr>
+                    {{else}}
+                    <tr>
+                        <td colspan="4"
+                            class="px-6 py-10 text-center text-slate-400">
+                            No payment records found.
+                        </td>
+                    </tr>
+                    {{end}}
+
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+</div>
+{{end}}

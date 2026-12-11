@@ -1,4 +1,3 @@
-
 package services
 
 import (
@@ -93,21 +92,20 @@ func (s *AuthService) Login(
 
 	var user models.User
 
-	
-err := s.DB.QueryRow(`
-    SELECT id, name, email, phone, password_hash,
-           role, status
-    FROM users
-    WHERE email = ?
+	err := s.DB.QueryRow(`
+    SELECT id, name, email, COALESCE(phone, ''), password_hash,
+       role, status
+FROM users
+WHERE email = ?
 `, email).Scan(
-    &user.ID,
-    &user.Name,
-    &user.Email,
-    &user.Phone,
-    &user.PasswordHash,
-    &user.Role,
-    &user.Status,
-)
+		&user.ID,
+		&user.Name,
+		&user.Email,
+		&user.Phone,
+		&user.PasswordHash,
+		&user.Role,
+		&user.Status,
+	)
 
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -168,6 +166,129 @@ func (s *AuthService) Logout(token string) error {
 
 	if err != nil {
 		return fmt.Errorf("session deletion failed: %w", err)
+	}
+
+	return nil
+}
+
+
+// UpdateProfile updates the logged-in user's personal information.
+func (s *AuthService) UpdateProfile(
+	userID int64,
+	name string,
+	phone string,
+) error {
+
+	name = strings.TrimSpace(name)
+	phone = strings.TrimSpace(phone)
+
+	if userID <= 0 || name == "" {
+		return ErrInvalidInput
+	}
+
+	if len(name) > 100 || len(phone) > 20 {
+		return ErrInvalidInput
+	}
+
+	result, err := s.DB.Exec(`
+		UPDATE users
+		SET name = ?, phone = ?
+		WHERE id = ?
+	`, name, phone, userID)
+
+	if err != nil {
+		return fmt.Errorf("profile update failed: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("checking profile update failed: %w", err)
+	}
+
+	if rowsAffected == 0 {
+		return sql.ErrNoRows
+	}
+
+	return nil
+}
+
+
+var ErrInvalidCurrentPassword = errors.New("current password is incorrect")
+
+// ChangePassword changes the logged-in user's password.
+
+// ChangePassword changes the password and revokes other sessions.
+func (s *AuthService) ChangePassword(
+	userID int64,
+	currentPassword string,
+	newPassword string,
+	currentToken string,
+) error {
+
+	if userID <= 0 || currentPassword == "" ||
+		len(newPassword) < 8 || currentToken == "" {
+		return ErrInvalidInput
+	}
+
+	var passwordHash string
+
+	err := s.DB.QueryRow(`
+		SELECT password_hash
+		FROM users
+		WHERE id = ?
+	`, userID).Scan(&passwordHash)
+
+	if err != nil {
+		return fmt.Errorf("password lookup failed: %w", err)
+	}
+
+	if err := bcrypt.CompareHashAndPassword(
+		[]byte(passwordHash),
+		[]byte(currentPassword),
+	); err != nil {
+		return ErrInvalidCurrentPassword
+	}
+
+	newPasswordHash, err := bcrypt.GenerateFromPassword(
+		[]byte(newPassword),
+		bcrypt.DefaultCost,
+	)
+	if err != nil {
+		return fmt.Errorf("password hashing failed: %w", err)
+	}
+
+	tokenHash := sha256.Sum256([]byte(currentToken))
+	currentTokenHash := hex.EncodeToString(tokenHash[:])
+
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	_, err = tx.Exec(`
+		UPDATE users
+		SET password_hash = ?
+		WHERE id = ?
+	`, string(newPasswordHash), userID)
+
+	if err != nil {
+		return fmt.Errorf("password update failed: %w", err)
+	}
+
+	// Revoke all other sessions, keeping the current session.
+	_, err = tx.Exec(`
+		DELETE FROM sessions
+		WHERE user_id = ?
+		AND token_hash != ?
+	`, userID, currentTokenHash)
+
+	if err != nil {
+		return fmt.Errorf("session revocation failed: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("password transaction failed: %w", err)
 	}
 
 	return nil

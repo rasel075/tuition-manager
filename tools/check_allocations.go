@@ -28,7 +28,7 @@ func main() {
 		FROM payments p
 		LEFT JOIN payment_allocations pa
 			ON p.id = pa.payment_id
-		WHERE p.student_id IN (7, 8)
+		WHERE p.student_id IN (7, 8, 9)
 		ORDER BY p.student_id, p.id, pa.year, pa.month
 	`)
 	if err != nil {

@@ -1,4 +1,3 @@
-
 package main
 
 import (
@@ -42,9 +41,42 @@ func main() {
 		auth.POST("/register", authHandler.Register)
 		auth.POST("/login", authHandler.Login)
 		auth.POST("/logout", authHandler.Logout)
-		auth.GET("/me", middleware.AuthRequired(db), authHandler.Me)
+
+		auth.GET("/me",
+			middleware.AuthRequired(db),
+			authHandler.Me,
+		)
+
+		// Update Own Profile
+		auth.PUT("/profile",
+			middleware.AuthRequired(db),
+			authHandler.UpdateProfile,
+		)
+		// Change Own Password
+		auth.PUT("/password",
+			middleware.AuthRequired(db),
+			authHandler.ChangePassword,
+		)
 	}
 
+	admin := api.Group("/admin")
+	admin.Use(
+		middleware.AuthRequired(db),
+		middleware.RequireRole("admin"),
+	)
+	{
+		// Create Teacher
+		admin.POST("/teachers", handlers.AdminCreateTeacher(db))
+
+		// Edit Teacher
+		admin.PUT("/teachers/:id", handlers.AdminUpdateTeacher(db))
+
+		// Activate / Deactivate Teacher
+		admin.PATCH("/teachers/:id/status", handlers.AdminUpdateTeacherStatus(db))
+
+		// Reset Teacher Password
+		admin.PUT("/teachers/:id/password", handlers.AdminResetTeacherPassword(db))
+	}
 	// Protected Student API Routes
 	students := api.Group("/students")
 	students.Use(middleware.AuthRequired(db))

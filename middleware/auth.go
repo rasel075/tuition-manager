@@ -1,4 +1,3 @@
-
 package middleware
 
 import (
@@ -36,13 +35,13 @@ func AuthRequired(db *sql.DB) gin.HandlerFunc {
 		)
 
 		err = db.QueryRow(`
-			SELECT u.id, u.name, u.email, u.phone, u.role
-			FROM sessions s
-			JOIN users u ON u.id = s.user_id
-			WHERE s.token_hash = ?
-			  AND s.expires_at > ?
-			  AND u.status = 'active'
-		`, tokenHash, time.Now().UTC().Format(time.RFC3339)).
+    SELECT u.id, u.name, u.email, COALESCE(u.phone, ''), u.role
+    FROM sessions s
+    JOIN users u ON u.id = s.user_id
+    WHERE s.token_hash = ?
+      AND s.expires_at > ?
+      AND u.status = 'active'
+`, tokenHash, time.Now().UTC().Format(time.RFC3339)).
 			Scan(&userID, &name, &email, &phone, &role)
 
 		if err != nil {

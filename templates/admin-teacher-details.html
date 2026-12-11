@@ -1,0 +1,149 @@
+
+{{define "admin-teacher-details-content"}}
+<div class="space-y-6">
+
+    <!-- Header -->
+    <div>
+        <a href="/admin/teachers" class="text-blue-600 hover:underline text-sm">
+            ← Back to Teachers
+        </a>
+        <h1 class="text-2xl font-bold text-gray-800 mt-3">
+            {{.Teacher.Name}}
+        </h1>
+        <p class="text-gray-500 mt-1">Teacher Profile & Overview</p>
+    </div>
+
+    <!-- Teacher Profile -->
+    <div class="bg-white rounded-xl border p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+                <h2 class="text-xl font-semibold text-gray-800">
+                    {{.Teacher.Name}}
+                </h2>
+                <p class="text-gray-500 mt-1">{{.Teacher.Email}}</p>
+                <p class="text-gray-500">{{if .Teacher.Phone}}{{.Teacher.Phone}}{{else}}No phone number{{end}}</p>
+            </div>
+
+            {{if eq .Teacher.Status "active"}}
+            <span class="px-4 py-2 rounded-full bg-green-100 text-green-700 text-sm">
+                Active
+            </span>
+            {{else}}
+            <span class="px-4 py-2 rounded-full bg-red-100 text-red-700 text-sm">
+                Inactive
+            </span>
+            {{end}}
+        </div>
+
+        <p class="text-xs text-gray-400 mt-4">
+            Joined: {{.Teacher.CreatedAt}}
+        </p>
+    </div>
+
+    <!-- Statistics -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+
+        <div class="bg-white rounded-xl border p-5">
+            <p class="text-gray-500 text-sm">Total Students</p>
+            <h2 class="text-3xl font-bold mt-2">{{.TotalStudents}}</h2>
+        </div>
+
+        <div class="bg-white rounded-xl border p-5">
+            <p class="text-gray-500 text-sm">Active Students</p>
+            <h2 class="text-3xl font-bold text-green-600 mt-2">{{.ActiveStudents}}</h2>
+        </div>
+
+        <div class="bg-white rounded-xl border p-5">
+            <p class="text-gray-500 text-sm">Total Collection</p>
+            <h2 class="text-3xl font-bold text-blue-600 mt-2">
+                ৳{{.TotalCollection}}
+            </h2>
+        </div>
+
+        <div class="bg-white rounded-xl border p-5">
+            <p class="text-gray-500 text-sm">Total Payments</p>
+            <h2 class="text-3xl font-bold mt-2">{{.TotalPayments}}</h2>
+        </div>
+
+    </div>
+
+    <!-- Teacher Student List -->
+    <div class="bg-white rounded-xl border overflow-hidden">
+
+        <div class="p-5 border-b border-gray-100">
+            <h2 class="text-lg font-semibold text-gray-800">
+                Students Under This Teacher
+            </h2>
+            <p class="text-sm text-gray-500 mt-1">
+                Total Students: {{len .Students}}
+            </p>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+
+                <thead class="bg-gray-50 text-gray-600">
+                    <tr>
+                        <th class="px-6 py-4">Student</th>
+                        <th class="px-6 py-4">Phone</th>
+                        <th class="px-6 py-4">Class</th>
+                        <th class="px-6 py-4">Subject</th>
+                        <th class="px-6 py-4">Monthly Fee</th>
+                        <th class="px-6 py-4">Status</th>
+                    </tr>
+                </thead>
+
+                <tbody class="divide-y divide-gray-100">
+
+                    {{range .Students}}
+                    <tr class="hover:bg-gray-50 transition">
+
+                        <td class="px-6 py-4 font-medium text-gray-800">
+                            {{.Name}}
+                        </td>
+
+                        <td class="px-6 py-4 text-gray-600">
+                            {{if .Phone}}{{.Phone}}{{else}}—{{end}}
+                        </td>
+
+                        <td class="px-6 py-4 text-gray-600">
+                            {{if .Class}}{{.Class}}{{else}}—{{end}}
+                        </td>
+
+                        <td class="px-6 py-4 text-gray-600">
+                            {{if .Subject}}{{.Subject}}{{else}}—{{end}}
+                        </td>
+
+                        <td class="px-6 py-4 font-medium">
+                            ৳{{.MonthlyFee}}
+                        </td>
+
+                        <td class="px-6 py-4">
+                            {{if eq .Status "active"}}
+                            <span class="px-3 py-1 text-xs rounded-full bg-green-100 text-green-700">
+                                Active
+                            </span>
+                            {{else}}
+                            <span class="px-3 py-1 text-xs rounded-full bg-red-100 text-red-700">
+                                Inactive
+                            </span>
+                            {{end}}
+                        </td>
+
+                    </tr>
+                    {{else}}
+                    <tr>
+                        <td colspan="6" class="px-6 py-10 text-center text-gray-500">
+                            No students found under this teacher.
+                        </td>
+                    </tr>
+                    {{end}}
+
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+
+</div>
+{{end}}

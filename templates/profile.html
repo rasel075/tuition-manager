@@ -1,0 +1,434 @@
+
+{{define "profile-content"}}
+
+<div class="max-w-4xl mx-auto space-y-6">
+
+    <!-- Profile Header -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <div class="flex flex-col sm:flex-row items-center gap-5">
+
+            <div class="w-20 h-20 rounded-full bg-blue-100 text-blue-600
+                        flex items-center justify-center text-3xl font-bold">
+                {{printf "%.1s" .Profile.Name}}
+            </div>
+
+            <div class="text-center sm:text-left flex-1">
+                <h2 class="text-2xl font-bold text-slate-800">
+                    {{.Profile.Name}}
+                </h2>
+
+                <p class="text-slate-500 mt-1">
+                    {{.Profile.Email}}
+                </p>
+
+                <div class="flex flex-wrap justify-center sm:justify-start gap-2 mt-3">
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">
+                        {{.Profile.Role}}
+                    </span>
+
+                    {{if eq .Profile.Status "active"}}
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700">
+                        Active Account
+                    </span>
+                    {{else}}
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700">
+                        Inactive Account
+                    </span>
+                    {{end}}
+                </div>
+            </div>
+
+            <button type="button" onclick="openEditProfileModal()"
+                class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition">
+                Edit Profile
+            </button>
+
+        </div>
+    </div>
+
+    <!-- Personal Information -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+
+        <div class="mb-6">
+            <h3 class="text-lg font-bold text-slate-800">
+                Personal Information
+            </h3>
+            <p class="text-sm text-slate-500 mt-1">
+                Your account information
+            </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+
+            <div>
+                <p class="text-sm text-slate-500 mb-1">Full Name</p>
+                <p class="font-semibold text-slate-800">{{.Profile.Name}}</p>
+            </div>
+
+            <div>
+                <p class="text-sm text-slate-500 mb-1">Email Address</p>
+                <p class="font-semibold text-slate-800 break-all">{{.Profile.Email}}</p>
+            </div>
+
+            <div>
+                <p class="text-sm text-slate-500 mb-1">Phone Number</p>
+                <p class="font-semibold text-slate-800">
+                    {{if .Profile.Phone}}
+                        {{.Profile.Phone}}
+                    {{else}}
+                        Not provided
+                    {{end}}
+                </p>
+            </div>
+
+            <div>
+                <p class="text-sm text-slate-500 mb-1">Account Role</p>
+                <p class="font-semibold text-slate-800 capitalize">{{.Profile.Role}}</p>
+            </div>
+
+            <div>
+                <p class="text-sm text-slate-500 mb-1">Account Status</p>
+                <p class="font-semibold text-slate-800 capitalize">{{.Profile.Status}}</p>
+            </div>
+
+            <div>
+                <p class="text-sm text-slate-500 mb-1">Account Created</p>
+                <p class="font-semibold text-slate-800">{{.Profile.CreatedAt}}</p>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Account Security -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+
+        <h3 class="text-lg font-bold text-slate-800">
+            Account Security
+        </h3>
+
+        <p class="text-sm text-slate-500 mt-1 mb-5">
+            Manage your account security and password.
+        </p>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-100 pt-5">
+
+            <div>
+                <p class="font-semibold text-slate-800">Password</p>
+                <p class="text-sm text-slate-500">
+                    Change your account password regularly.
+                </p>
+            </div>
+
+            <button type="button" onclick="openPasswordModal()"
+                        class="px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold transition">
+                        Change Password
+            </button>
+
+        </div>
+    </div>
+
+</div>
+
+<!-- Edit Profile Modal -->
+<div id="editProfileModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
+
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl p-6">
+
+        <div class="flex justify-between items-center mb-6">
+            <div>
+                <h3 class="text-xl font-bold text-slate-800">Edit Profile</h3>
+                <p class="text-sm text-slate-500 mt-1">Update your personal information.</p>
+            </div>
+
+            <button type="button" onclick="closeEditProfileModal()"
+                class="text-slate-400 hover:text-slate-700 text-2xl">
+                &times;
+            </button>
+        </div>
+
+        <form id="editProfileForm" class="space-y-5">
+
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">
+                    Full Name
+                </label>
+
+                <input type="text" id="profileName"
+                    value="{{.Profile.Name}}"
+                    maxlength="100" required
+                    class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">
+                    Email Address
+                </label>
+
+                <input type="email"
+                    value="{{.Profile.Email}}" disabled
+                    class="w-full px-4 py-3 border border-slate-200 bg-slate-100 text-slate-500 rounded-lg cursor-not-allowed">
+                <p class="text-xs text-slate-400 mt-1">Email cannot be changed here.</p>
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold text-slate-700 mb-2">
+                    Phone Number
+                </label>
+
+                <input type="tel" id="profilePhone"
+                    value="{{.Profile.Phone}}"
+                    maxlength="20"
+                    class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <p id="profileMessage" class="text-sm hidden"></p>
+
+            <div class="flex justify-end gap-3 pt-2">
+
+                <button type="button" onclick="closeEditProfileModal()"
+                    class="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 font-semibold">
+                    Cancel
+                </button>
+
+                <button type="submit" id="saveProfileButton"
+                    class="px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">
+                    Save Changes
+                </button>
+
+            </div>
+
+        </form>
+    </div>
+</div>
+
+<script>
+    const editProfileModal = document.getElementById("editProfileModal");
+    const editProfileForm = document.getElementById("editProfileForm");
+    const profileMessage = document.getElementById("profileMessage");
+    const saveProfileButton = document.getElementById("saveProfileButton");
+
+    function openEditProfileModal() {
+        profileMessage.classList.add("hidden");
+        editProfileModal.classList.remove("hidden");
+        editProfileModal.classList.add("flex");
+    }
+
+    function closeEditProfileModal() {
+        editProfileModal.classList.add("hidden");
+        editProfileModal.classList.remove("flex");
+    }
+
+    editProfileForm.addEventListener("submit", async function (e) {
+        e.preventDefault();
+
+        const name = document.getElementById("profileName").value.trim();
+        const phone = document.getElementById("profilePhone").value.trim();
+
+        if (!name) {
+            showProfileMessage("Name is required.", false);
+            return;
+        }
+
+        saveProfileButton.disabled = true;
+        saveProfileButton.textContent = "Saving...";
+
+        try {
+            const response = await fetch("/api/auth/profile", {
+                method: "PUT",
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ name, phone })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Profile update failed.");
+            }
+
+            showProfileMessage("Profile updated successfully!", true);
+
+            setTimeout(() => {
+                window.location.reload();
+            }, 800);
+
+        } catch (error) {
+            showProfileMessage(error.message, false);
+        } finally {
+            saveProfileButton.disabled = false;
+            saveProfileButton.textContent = "Save Changes";
+        }
+    });
+
+    function showProfileMessage(message, success) {
+        profileMessage.textContent = message;
+        profileMessage.classList.remove("hidden", "text-green-600", "text-red-600");
+        profileMessage.classList.add(success ? "text-green-600" : "text-red-600");
+    }
+</script>
+
+
+<!-- Change Password Modal -->
+<div id="passwordModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
+
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl p-6">
+
+        <div class="flex justify-between items-center mb-6">
+            <div>
+                <h3 class="text-xl font-bold text-slate-800">
+                    Change Password
+                </h3>
+                <p class="text-sm text-slate-500 mt-1">
+                    Update your account password.
+                </p>
+            </div>
+
+            <button type="button" onclick="closePasswordModal()"
+                class="text-slate-400 hover:text-slate-700 text-2xl">
+                &times;
+            </button>
+        </div>
+
+        <form id="changePasswordForm" class="space-y-4">
+
+            <div>
+                <label class="block text-sm font-semibold mb-2">
+                    Current Password
+                </label>
+                <input type="password" id="currentPassword"
+                    autocomplete="current-password" required
+                    class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold mb-2">
+                    New Password
+                </label>
+                <input type="password" id="newPassword"
+                    autocomplete="new-password" minlength="8" required
+                    class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+            </div>
+
+            <div>
+                <label class="block text-sm font-semibold mb-2">
+                    Confirm New Password
+                </label>
+                <input type="password" id="confirmPassword"
+                    autocomplete="new-password" minlength="8" required
+                    class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+            </div>
+
+            <label class="flex items-center gap-2 text-sm text-slate-600">
+                <input type="checkbox" id="showPasswords">
+                Show passwords
+            </label>
+
+            <p id="passwordMessage" class="text-sm hidden"></p>
+
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" onclick="closePasswordModal()"
+                    class="px-5 py-2.5 rounded-lg border border-slate-300 text-slate-600 font-semibold">
+                    Cancel
+                </button>
+
+                <button type="submit" id="changePasswordButton"
+                    class="px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold">
+                    Update Password
+                </button>
+            </div>
+
+        </form>
+    </div>
+</div>
+
+<script>
+    const passwordModal = document.getElementById("passwordModal");
+    const changePasswordForm = document.getElementById("changePasswordForm");
+    const passwordMessage = document.getElementById("passwordMessage");
+    const changePasswordButton = document.getElementById("changePasswordButton");
+
+    function openPasswordModal() {
+        passwordMessage.classList.add("hidden");
+        passwordModal.classList.remove("hidden");
+        passwordModal.classList.add("flex");
+    }
+
+    function closePasswordModal() {
+        passwordModal.classList.add("hidden");
+        passwordModal.classList.remove("flex");
+        changePasswordForm.reset();
+    }
+
+    document.getElementById("showPasswords").addEventListener("change", function () {
+        ["currentPassword", "newPassword", "confirmPassword"].forEach(id => {
+            document.getElementById(id).type = this.checked ? "text" : "password";
+        });
+    });
+
+    changePasswordForm.addEventListener("submit", async function (e) {
+        e.preventDefault();
+
+        const currentPassword = document.getElementById("currentPassword").value;
+        const newPassword = document.getElementById("newPassword").value;
+        const confirmPassword = document.getElementById("confirmPassword").value;
+
+        if (newPassword.length < 8) {
+            showPasswordMessage("New password must be at least 8 characters.", false);
+            return;
+        }
+
+        if (newPassword !== confirmPassword) {
+            showPasswordMessage("New passwords do not match.", false);
+            return;
+        }
+
+        changePasswordButton.disabled = true;
+        changePasswordButton.textContent = "Updating...";
+
+        try {
+            const response = await fetch("/api/auth/password", {
+                method: "PUT",
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    current_password: currentPassword,
+                    new_password: newPassword,
+                    confirm_password: confirmPassword
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Password update failed.");
+            }
+
+            showPasswordMessage("Password changed successfully!", true);
+
+            setTimeout(() => {
+                closePasswordModal();
+            }, 1200);
+
+        } catch (error) {
+            showPasswordMessage(error.message, false);
+        } finally {
+            changePasswordButton.disabled = false;
+            changePasswordButton.textContent = "Update Password";
+        }
+    });
+
+    function showPasswordMessage(message, success) {
+        passwordMessage.textContent = message;
+        passwordMessage.classList.remove("hidden", "text-green-600", "text-red-600");
+        passwordMessage.classList.add(success ? "text-green-600" : "text-red-600");
+    }
+</script>
+
+
+{{end}}

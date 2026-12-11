@@ -57,7 +57,7 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 
     // Login page
     router.GET("/login", func(c *gin.Context) {
-        c.HTML(http.StatusOK, "layout", gin.H{
+        renderPage(c, http.StatusOK, gin.H{
             "Title": "Login",
             "Page":  "Login",
         })
@@ -67,6 +67,71 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
 router.GET("/", middleware.AuthRequired(db), RoleDashboard(db))
 router.GET("/dashboard", middleware.AuthRequired(db), RoleDashboard(db))
 
+// User Profile Page
+router.GET("/profile",
+    middleware.AuthRequired(db),
+    func(c *gin.Context) {
+
+        userID, exists := c.Get("user_id")
+        if !exists {
+            c.String(http.StatusUnauthorized, "Authentication required")
+            return
+        }
+
+        var profile struct {
+            ID        int64
+            Name      string
+            Email     string
+            Phone     string
+            Role      string
+            Status    string
+            CreatedAt string
+        }
+
+        err := db.QueryRow(`
+            SELECT id, name, email, COALESCE(phone, ''),
+                   role, status, created_at
+            FROM users
+            WHERE id = ?
+        `, userID).Scan(
+            &profile.ID,
+            &profile.Name,
+            &profile.Email,
+            &profile.Phone,
+            &profile.Role,
+            &profile.Status,
+            &profile.CreatedAt,
+        )
+
+        if err == sql.ErrNoRows {
+            c.String(http.StatusNotFound, "Profile not found")
+            return
+        }
+
+        if err != nil {
+            c.String(http.StatusInternalServerError, "Failed to load profile")
+            return
+        }
+
+        renderPage(c, http.StatusOK, gin.H{
+            "Title":   "My Profile",
+            "Page":    "Profile",
+            "Profile": profile,
+        })
+    },
+)
+
+router.GET("/admin/teachers",
+    middleware.AuthRequired(db),
+    middleware.RequireRole("admin"),
+    AdminTeachersPage(db),
+)
+
+router.GET("/admin/teachers/:id",
+    middleware.AuthRequired(db),
+    middleware.RequireRole("admin"),
+    AdminTeacherDetails(db),
+)
 	
 	// Students page
 	router.GET("/students", middleware.AuthRequired(db), func(c *gin.Context) {
@@ -202,7 +267,7 @@ router.GET("/dashboard", middleware.AuthRequired(db), RoleDashboard(db))
 			return
 		}
 
-		c.HTML(http.StatusOK, "layout", gin.H{
+		renderPage(c, http.StatusOK, gin.H{
 			"Title":            "Students",
 			"Page":             "Students",
 			"Students":         students,
@@ -218,7 +283,7 @@ router.GET("/dashboard", middleware.AuthRequired(db), RoleDashboard(db))
 
 	// Add student page
 	router.GET("/students/add", middleware.AuthRequired(db), func(c *gin.Context) {
-		c.HTML(http.StatusOK, "layout", gin.H{
+		renderPage(c, http.StatusOK, gin.H{
 			"Title": "Add Student",
 			"Page":  "Add Student",
 		})
@@ -267,7 +332,7 @@ router.GET("/dashboard", middleware.AuthRequired(db), RoleDashboard(db))
 			return
 		}
 
-		c.HTML(http.StatusOK, "layout", gin.H{
+		renderPage(c, http.StatusOK, gin.H{
 			"Title":   "Edit Student",
 			"Page":    "Edit Student",
 			"Student": student,
@@ -564,7 +629,7 @@ router.GET("/dashboard", middleware.AuthRequired(db), RoleDashboard(db))
 		}
 
 		// Render student details
-		c.HTML(http.StatusOK, "layout", gin.H{
+		renderPage(c, http.StatusOK, gin.H{
 			"Title":               "Student Details",
 			"Page":                "Student Details",
 			"Student":             student,
@@ -963,7 +1028,7 @@ router.GET("/dashboard", middleware.AuthRequired(db), RoleDashboard(db))
 
 		totalStudents := totalReminderCount + paidCount
 
-		c.HTML(http.StatusOK, "layout", gin.H{
+		renderPage(c, http.StatusOK, gin.H{
 			"Title":              "Monthly Dues",
 			"Page":               "Monthly Dues",
 			"Month":              time.Month(month).String(),
@@ -986,12 +1051,20 @@ router.GET("/dashboard", middleware.AuthRequired(db), RoleDashboard(db))
 	})
 
 	// Payment Receipt page
-	router.GET("/payments/:id/receipt", func(c *gin.Context) {
+	router.GET("/payments/:id/receipt",
+    middleware.AuthRequired(db),
+    middleware.RequireRole("teacher"),
+    func(c *gin.Context) {
 		id, err := strconv.Atoi(c.Param("id"))
 		if err != nil || id <= 0 {
 			c.String(http.StatusBadRequest, "Invalid payment ID")
 			return
 		}
+		teacherID, exists := c.Get("user_id")
+if !exists {
+    c.String(http.StatusUnauthorized, "Authentication required")
+    return
+}
 
 		var payment models.Payment
 		var studentName, studentPhone string
@@ -1009,8 +1082,8 @@ router.GET("/dashboard", middleware.AuthRequired(db), RoleDashboard(db))
 				s.phone
 			FROM payments p
 			JOIN students s ON s.id = p.student_id
-			WHERE p.id = ?
-		`, id).Scan(
+			WHERE p.id = ? AND s.user_id = ?
+		`, id, teacherID).Scan(
 			&payment.ID,
 			&payment.StudentID,
 			&payment.Amount,
@@ -1032,7 +1105,7 @@ router.GET("/dashboard", middleware.AuthRequired(db), RoleDashboard(db))
 			return
 		}
 
-		c.HTML(http.StatusOK, "layout", gin.H{
+		renderPage(c, http.StatusOK, gin.H{
 			"Title":        "Payment Receipt",
 			"Page":         "Payment Receipt",
 			"Payment":      payment,
@@ -1041,95 +1114,147 @@ router.GET("/dashboard", middleware.AuthRequired(db), RoleDashboard(db))
 		})
 	})
 
-	// Reports & Analytics page
-	router.GET("/reports", func(c *gin.Context) {
+	
+// Reports & Analytics page
+router.GET("/reports",
+    middleware.AuthRequired(db),
+    func(c *gin.Context) {
 
-		type MonthlyReport struct {
-			Month        string
-			Year         int
-			Total        int
-			PaymentCount int
-		}
+        type MonthlyReport struct {
+            Month        string
+            Year         int
+            Total        int
+            PaymentCount int
+        }
 
-		var totalCollection int
-		var totalPayments int
-		var activeStudents int
+        userRole, exists := c.Get("user_role")
+        if !exists {
+            c.String(http.StatusUnauthorized, "Authentication required")
+            return
+        }
 
-		// All-time collection and payment count
-		err := db.QueryRow(`
-			SELECT
-				COALESCE(SUM(amount), 0),
-				COUNT(*)
-			FROM payments
-		`).Scan(&totalCollection, &totalPayments)
+        role, ok := userRole.(string)
+        if !ok || (role != "admin" && role != "teacher") {
+            c.String(http.StatusForbidden, "Access denied")
+            return
+        }
 
-		if err != nil {
-			c.String(http.StatusInternalServerError, "Failed to load payment reports")
-			return
-		}
+        userID, _ := c.Get("user_id")
 
-		// Active student count
-		err = db.QueryRow(`
-			SELECT COUNT(*)
-			FROM students
-			WHERE status = 'active'
-		`).Scan(&activeStudents)
+        var totalCollection int
+        var totalPayments int
+        var activeStudents int
 
-		if err != nil {
-			c.String(http.StatusInternalServerError, "Failed to load student reports")
-			return
-		}
+        // All-time collection and payment count
+        paymentQuery := `
+            SELECT
+                COALESCE(SUM(p.amount), 0),
+                COUNT(*)
+            FROM payments p
+            JOIN students s ON s.id = p.student_id
+        `
 
-		// Last 6 months collection report
-		now := time.Now()
-		monthlyReports := []MonthlyReport{}
+        paymentArgs := []interface{}{}
 
-		for i := 5; i >= 0; i-- {
-			reportDate := time.Date(
-				now.Year(),
-				now.Month()-time.Month(i),
-				1, 0, 0, 0, 0, now.Location(),
-			)
+        if role == "teacher" {
+            paymentQuery += ` WHERE s.user_id = ?`
+            paymentArgs = append(paymentArgs, userID)
+        }
 
-			month := int(reportDate.Month())
-			year := reportDate.Year()
+        err := db.QueryRow(paymentQuery, paymentArgs...).Scan(
+            &totalCollection,
+            &totalPayments,
+        )
 
-			var total int
-			var count int
+        if err != nil {
+            c.String(http.StatusInternalServerError, "Failed to load payment reports")
+            return
+        }
 
-			err := db.QueryRow(`
-				SELECT
-					COALESCE(SUM(amount), 0),
-					COUNT(*)
-				FROM payments
-				WHERE month = ? AND year = ?
-			`, month, year).Scan(&total, &count)
+        // Active student count
+        studentQuery := `
+            SELECT COUNT(*)
+            FROM students
+            WHERE status = 'active'
+        `
 
-			if err != nil {
-				c.String(http.StatusInternalServerError, "Failed to load monthly reports")
-				return
-			}
+        studentArgs := []interface{}{}
 
-			monthlyReports = append(monthlyReports, MonthlyReport{
-				Month:        reportDate.Month().String(),
-				Year:         year,
-				Total:        total,
-				PaymentCount: count,
-			})
-		}
+        if role == "teacher" {
+            studentQuery += ` AND user_id = ?`
+            studentArgs = append(studentArgs, userID)
+        }
 
-		c.HTML(http.StatusOK, "layout", gin.H{
-			"Title":           "Reports & Analytics",
-			"Page":            "Reports",
-			"TotalCollection": totalCollection,
-			"TotalPayments":   totalPayments,
-			"ActiveStudents":  activeStudents,
-			"MonthlyReports":  monthlyReports,
-		})
-	})
+        err = db.QueryRow(studentQuery, studentArgs...).Scan(&activeStudents)
+
+        if err != nil {
+            c.String(http.StatusInternalServerError, "Failed to load student reports")
+            return
+        }
+
+        // Last 6 months collection report
+        now := time.Now()
+        monthlyReports := []MonthlyReport{}
+
+        for i := 5; i >= 0; i-- {
+            reportDate := time.Date(
+                now.Year(),
+                now.Month()-time.Month(i),
+                1, 0, 0, 0, 0, now.Location(),
+            )
+
+            month := int(reportDate.Month())
+            year := reportDate.Year()
+
+            var total int
+            var count int
+
+            monthlyQuery := `
+                SELECT
+                    COALESCE(SUM(p.amount), 0),
+                    COUNT(*)
+                FROM payments p
+                JOIN students s ON s.id = p.student_id
+                WHERE p.month = ? AND p.year = ?
+            `
+
+            monthlyArgs := []interface{}{month, year}
+
+            if role == "teacher" {
+                monthlyQuery += ` AND s.user_id = ?`
+                monthlyArgs = append(monthlyArgs, userID)
+            }
+
+            err := db.QueryRow(monthlyQuery, monthlyArgs...).Scan(&total, &count)
+
+            if err != nil {
+                c.String(http.StatusInternalServerError, "Failed to load monthly reports")
+                return
+            }
+
+            monthlyReports = append(monthlyReports, MonthlyReport{
+                Month:        reportDate.Month().String(),
+                Year:         year,
+                Total:        total,
+                PaymentCount: count,
+            })
+        }
+
+        renderPage(c, http.StatusOK, gin.H{
+            "Title":           "Reports & Analytics",
+            "Page":            "Reports",
+            "TotalCollection": totalCollection,
+            "TotalPayments":   totalPayments,
+            "ActiveStudents":  activeStudents,
+            "MonthlyReports":  monthlyReports,
+        })
+    })
 
 	// Database Backup
-	router.GET("/backup", func(c *gin.Context) {
+	router.GET("/backup",
+    middleware.AuthRequired(db),
+    middleware.RequireRole("admin"),
+    func(c *gin.Context) {
 
 		// Create backup directory
 		backupDir := "backups"
@@ -1299,7 +1424,7 @@ router.GET("/dashboard", middleware.AuthRequired(db), RoleDashboard(db))
 			return
 		}
 
-		c.HTML(http.StatusOK, "layout", gin.H{
+		renderPage(c, http.StatusOK, gin.H{
 			"Title":             "Payments",
 			"Page":              "Payments",
 			"Payments":          payments,
