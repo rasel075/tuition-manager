@@ -104,6 +104,27 @@ func InitDB() *sql.DB {
 		log.Fatal("Sessions table creation failed:", err)
 	}
 
+	// Create password reset tokens table.
+	passwordResetTable := `
+	CREATE TABLE IF NOT EXISTS password_reset_tokens (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		user_id INTEGER NOT NULL,
+		token_hash TEXT NOT NULL UNIQUE,
+		expires_at TEXT NOT NULL,
+		used_at TEXT,
+		created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+
+		FOREIGN KEY (user_id)
+		REFERENCES users(id)
+		ON DELETE CASCADE
+	);
+	`
+
+	_, err = db.Exec(passwordResetTable)
+	if err != nil {
+		log.Fatal("Password reset tokens table creation failed:", err)
+	}
+
 	// Create students table.
 	studentsTable := `
 	CREATE TABLE IF NOT EXISTS students (

@@ -63,6 +63,31 @@ func PageRoutes(router *gin.Engine, db *sql.DB) {
         })
     })
 
+	// Teacher Registration Page
+router.GET("/register", func(c *gin.Context) {
+    renderPage(c, http.StatusOK, gin.H{
+        "Title": "Teacher Registration",
+        "Page":  "Register",
+    })
+})
+
+// Forgot Password Page
+
+router.GET("/forgot-password", func(c *gin.Context) {
+    renderPage(c, http.StatusOK, gin.H{
+        "Title": "Forgot Password",
+        "Page":  "ForgotPassword",
+    })
+})
+
+// Reset Password Page
+router.GET("/reset-password", func(c *gin.Context) {
+    renderPage(c, http.StatusOK, gin.H{
+        "Title": "Reset Password",
+        "Page":  "ResetPassword",
+    })
+})
+
     // Role-based Dashboard
 router.GET("/", middleware.AuthRequired(db), RoleDashboard(db))
 router.GET("/dashboard", middleware.AuthRequired(db), RoleDashboard(db))

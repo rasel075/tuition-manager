@@ -293,3 +293,160 @@ func (s *AuthService) ChangePassword(
 
 	return nil
 }
+
+
+var ErrInvalidResetToken = errors.New("invalid or expired reset token")
+
+// CreatePasswordResetToken generates a secure password reset token.
+func (s *AuthService) CreatePasswordResetToken(email string) (string, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+
+	if _, err := mail.ParseAddress(email); err != nil {
+		return "", ErrInvalidInput
+	}
+
+	var userID int64
+
+	err := s.DB.QueryRow(`
+		SELECT id
+		FROM users
+		WHERE email = ? AND status = 'active'
+	`, email).Scan(&userID)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		// Do not reveal whether the email exists.
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("user lookup failed: %w", err)
+	}
+
+	tokenBytes := make([]byte, 32)
+	if _, err := rand.Read(tokenBytes); err != nil {
+		return "", fmt.Errorf("reset token generation failed: %w", err)
+	}
+
+	token := base64.RawURLEncoding.EncodeToString(tokenBytes)
+
+	hash := sha256.Sum256([]byte(token))
+	tokenHash := hex.EncodeToString(hash[:])
+
+	expiresAt := time.Now().UTC().Add(15 * time.Minute)
+
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer tx.Rollback()
+
+	// Invalidate previous reset tokens.
+	_, err = tx.Exec(`
+		DELETE FROM password_reset_tokens
+		WHERE user_id = ?
+	`, userID)
+	if err != nil {
+		return "", fmt.Errorf("old reset token deletion failed: %w", err)
+	}
+
+	// Store only the token hash.
+	_, err = tx.Exec(`
+		INSERT INTO password_reset_tokens (
+			user_id, token_hash, expires_at
+		)
+		VALUES (?, ?, ?)
+	`, userID, tokenHash, expiresAt.Format(time.RFC3339))
+
+	if err != nil {
+		return "", fmt.Errorf("reset token storage failed: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return "", fmt.Errorf("reset token transaction failed: %w", err)
+	}
+
+	// Return the original token for the email link.
+	return token, nil
+}
+
+// ResetPassword validates the token and changes the password.
+func (s *AuthService) ResetPassword(token, newPassword string) error {
+	if token == "" || len(newPassword) < 8 {
+		return ErrInvalidInput
+	}
+
+	hash := sha256.Sum256([]byte(token))
+	tokenHash := hex.EncodeToString(hash[:])
+
+	now := time.Now().UTC()
+
+	newPasswordHash, err := bcrypt.GenerateFromPassword(
+		[]byte(newPassword),
+		bcrypt.DefaultCost,
+	)
+	if err != nil {
+		return fmt.Errorf("password hashing failed: %w", err)
+	}
+
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var userID int64
+
+	err = tx.QueryRow(`
+		SELECT user_id
+		FROM password_reset_tokens
+		WHERE token_hash = ?
+		AND used_at IS NULL
+		AND expires_at > ?
+	`, tokenHash, now.Format(time.RFC3339)).Scan(&userID)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrInvalidResetToken
+	}
+	if err != nil {
+		return fmt.Errorf("reset token lookup failed: %w", err)
+	}
+
+	_, err = tx.Exec(`
+		UPDATE users
+		SET password_hash = ?,
+		    updated_at = ?
+		WHERE id = ?
+	`, string(newPasswordHash), now.Format(time.RFC3339), userID)
+
+	if err != nil {
+		return fmt.Errorf("password update failed: %w", err)
+	}
+
+	// Mark the token as used.
+	_, err = tx.Exec(`
+		UPDATE password_reset_tokens
+		SET used_at = ?
+		WHERE token_hash = ?
+		AND used_at IS NULL
+	`, now.Format(time.RFC3339), tokenHash)
+
+	if err != nil {
+		return fmt.Errorf("reset token update failed: %w", err)
+	}
+
+	// Revoke all existing sessions.
+	_, err = tx.Exec(`
+		DELETE FROM sessions
+		WHERE user_id = ?
+	`, userID)
+
+	if err != nil {
+		return fmt.Errorf("session revocation failed: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("password reset transaction failed: %w", err)
+	}
+
+	return nil
+}
+

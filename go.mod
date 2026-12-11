@@ -4,6 +4,7 @@ go 1.26.4
 
 require (
 	github.com/gin-gonic/gin v1.12.0
+	github.com/joho/godotenv v1.5.1
 	golang.org/x/crypto v0.48.0
 	modernc.org/sqlite v1.64.0
 )

@@ -1,0 +1,212 @@
+
+{{define "register-content"}}
+
+<div class="min-h-screen bg-slate-50 flex items-center justify-center px-4 py-10">
+
+    <div class="w-full max-w-md">
+
+        <!-- Logo -->
+        <div class="text-center mb-8">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-blue-600 text-white text-2xl font-bold shadow-lg">
+                TM
+            </div>
+
+            <h1 class="text-3xl font-bold text-slate-800 mt-4">
+                Tuition Manager
+            </h1>
+
+            <p class="text-slate-500 mt-2">
+                Create your Teacher Account.
+            </p>
+        </div>
+
+        <!-- Registration Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
+
+            <h2 class="text-xl font-bold text-slate-800 mb-2">
+                Create Account
+            </h2>
+
+            <p class="text-sm text-slate-500 mb-6">
+                Enter your information to get started.
+            </p>
+
+            <form id="registerForm" class="space-y-4">
+
+                <div>
+                    <label for="name" class="block text-sm font-medium text-slate-700 mb-2">
+                        Full Name
+                    </label>
+
+                    <input type="text" id="name" required maxlength="100"
+                        autocomplete="name"
+                        placeholder="Enter your full name"
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <div>
+                    <label for="email" class="block text-sm font-medium text-slate-700 mb-2">
+                        Email Address
+                    </label>
+
+                    <input type="email" id="email" required
+                        autocomplete="email"
+                        placeholder="you@example.com"
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <div>
+                    <label for="phone" class="block text-sm font-medium text-slate-700 mb-2">
+                        Phone Number
+                    </label>
+
+                    <input type="tel" id="phone" maxlength="20"
+                        autocomplete="tel"
+                        placeholder="01XXXXXXXXX"
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <div>
+                    <label for="password" class="block text-sm font-medium text-slate-700 mb-2">
+                        Password
+                    </label>
+
+                    <input type="password" id="password" required minlength="8"
+                        autocomplete="new-password"
+                        placeholder="Minimum 8 characters"
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <div>
+                    <label for="confirmPassword" class="block text-sm font-medium text-slate-700 mb-2">
+                        Confirm Password
+                    </label>
+
+                    <input type="password" id="confirmPassword" required minlength="8"
+                        autocomplete="new-password"
+                        placeholder="Enter password again"
+                        class="w-full border border-slate-300 rounded-lg px-4 py-3 outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+
+                <label class="flex items-center gap-2 text-sm text-slate-600">
+                    <input type="checkbox" id="showPassword">
+                    Show passwords
+                </label>
+
+                <p id="registerMessage" class="text-sm" role="alert"></p>
+
+                <button type="submit" id="registerButton"
+                    class="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-semibold py-3 rounded-lg transition">
+                    Create Teacher Account
+                </button>
+
+            </form>
+
+            <div class="mt-6 pt-5 border-t border-slate-100 text-center">
+                <p class="text-sm text-slate-500">
+                    Already have an account?
+                </p>
+
+                <a href="/login"
+                    class="inline-block mt-2 text-blue-600 hover:text-blue-700 font-semibold text-sm">
+                    Sign In
+                </a>
+            </div>
+
+        </div>
+
+        <p class="text-center text-xs text-slate-400 mt-6">
+            Tuition Manager &copy; 2026
+        </p>
+
+    </div>
+</div>
+
+<script>
+    const registerForm = document.getElementById("registerForm");
+    const registerMessage = document.getElementById("registerMessage");
+    const registerButton = document.getElementById("registerButton");
+
+    document.getElementById("showPassword").addEventListener("change", function () {
+        const type = this.checked ? "text" : "password";
+
+        document.getElementById("password").type = type;
+        document.getElementById("confirmPassword").type = type;
+    });
+
+    registerForm.addEventListener("submit", async function (e) {
+        e.preventDefault();
+
+        const name = document.getElementById("name").value.trim();
+        const email = document.getElementById("email").value.trim();
+        const phone = document.getElementById("phone").value.trim();
+        const password = document.getElementById("password").value;
+        const confirmPassword = document.getElementById("confirmPassword").value;
+
+        registerMessage.textContent = "";
+        registerMessage.className = "text-sm";
+
+        if (password.length < 8) {
+            showRegisterMessage("Password must be at least 8 characters.", false);
+            return;
+        }
+
+        if (password !== confirmPassword) {
+            showRegisterMessage("Passwords do not match.", false);
+            return;
+        }
+
+        registerButton.disabled = true;
+        registerButton.textContent = "Creating Account...";
+
+        try {
+            const response = await fetch("/api/auth/register", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                credentials: "same-origin",
+                body: JSON.stringify({
+                    name: name,
+                    email: email,
+                    phone: phone,
+                    password: password,
+                    role: "teacher"
+                })
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || "Registration failed.");
+            }
+
+            showRegisterMessage(
+                "Account created successfully! Redirecting to login...",
+                true
+            );
+
+            registerForm.reset();
+
+            setTimeout(() => {
+                window.location.href = "/login";
+            }, 1500);
+
+        } catch (error) {
+            showRegisterMessage(error.message, false);
+        } finally {
+            registerButton.disabled = false;
+            registerButton.textContent = "Create Teacher Account";
+        }
+    });
+
+    function showRegisterMessage(message, success) {
+        registerMessage.textContent = message;
+        registerMessage.classList.remove("text-green-600", "text-red-600");
+        registerMessage.classList.add(
+            success ? "text-green-600" : "text-red-600"
+        );
+    }
+</script>
+
+{{end}}

@@ -6,6 +6,10 @@ import (
 	"net/http"
 	"strings"
 	"database/sql"
+	"net/url"
+	"os"
+	
+
 	
 
 	"github.com/gin-gonic/gin"
@@ -338,5 +342,131 @@ err = h.AuthService.ChangePassword(
 
 	c.JSON(http.StatusOK, gin.H{
 		"message": "Password changed successfully",
+	})
+}
+
+
+type ForgotPasswordRequest struct {
+	Email string `json:"email"`
+}
+
+// POST /api/auth/forgot-password
+func (h *AuthHandler) ForgotPassword(c *gin.Context) {
+	var req ForgotPasswordRequest
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "Invalid request data",
+		})
+		return
+	}
+
+	token, err := h.AuthService.CreatePasswordResetToken(req.Email)
+
+	if err != nil {
+		log.Printf("Password reset token creation failed: %v", err)
+
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Unable to process password reset request",
+		})
+		return
+	}
+
+	// Use the same response whether the account exists or not.
+	if token == "" {
+		c.JSON(http.StatusOK, gin.H{
+			"message": "If the email is registered, a password reset link will be sent.",
+		})
+		return
+	}
+
+	appURL := strings.TrimRight(
+		strings.TrimSpace(os.Getenv("APP_URL")),
+		"/",
+	)
+
+	if appURL == "" {
+		log.Println("APP_URL is not configured")
+
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Password reset service is unavailable",
+		})
+		return
+	}
+
+	resetLink := appURL + "/reset-password?token=" +
+		url.QueryEscape(token)
+
+	err = services.SendPasswordResetEmail(
+		strings.TrimSpace(req.Email),
+		resetLink,
+	)
+
+	if err != nil {
+		log.Printf("Password reset email failed: %v", err)
+
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "Unable to send password reset email",
+		})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "If the email is registered, a password reset link will be sent.",
+	})
+}
+
+type ResetPasswordRequest struct {
+	Token           string `json:"token"`
+	NewPassword     string `json:"new_password"`
+	ConfirmPassword string `json:"confirm_password"`
+}
+
+// POST /api/auth/reset-password
+func (h *AuthHandler) ResetPassword(c *gin.Context) {
+	var req ResetPasswordRequest
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "Invalid request data",
+		})
+		return
+	}
+
+	if req.NewPassword != req.ConfirmPassword {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "Passwords do not match",
+		})
+		return
+	}
+
+	err := h.AuthService.ResetPassword(
+		req.Token,
+		req.NewPassword,
+	)
+
+	if err != nil {
+		switch {
+		case errors.Is(err, services.ErrInvalidInput):
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Password must contain at least 8 characters",
+			})
+
+		case errors.Is(err, services.ErrInvalidResetToken):
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": "Reset link is invalid or expired",
+			})
+
+		default:
+			log.Printf("Password reset error: %v", err)
+			c.JSON(http.StatusInternalServerError, gin.H{
+				"error": "Password reset failed",
+			})
+		}
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "Password reset successful. Please login with your new password.",
 	})
 }

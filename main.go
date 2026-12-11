@@ -9,9 +9,15 @@ import (
 	"tuition-manager/services"
 
 	"github.com/gin-gonic/gin"
+	"github.com/joho/godotenv"
 )
 
 func main() {
+
+	 // Load environment variables
+    if err := godotenv.Load(); err != nil {
+        log.Println("Warning: .env file not found")
+    }
 	// Initialize Database
 	db := database.InitDB()
 	defer db.Close()
@@ -41,6 +47,12 @@ func main() {
 		auth.POST("/register", authHandler.Register)
 		auth.POST("/login", authHandler.Login)
 		auth.POST("/logout", authHandler.Logout)
+
+		// Forgot Password
+		auth.POST("/forgot-password", authHandler.ForgotPassword)
+
+		// Reset Password
+		auth.POST("/reset-password", authHandler.ResetPassword)
 
 		auth.GET("/me",
 			middleware.AuthRequired(db),

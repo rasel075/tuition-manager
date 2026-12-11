@@ -29,8 +29,17 @@
 
     {{if eq .Page "Login"}}
 
-    <!-- Login Page: Standalone Layout -->
     {{template "login-content" .}}
+
+    {{else if eq .Page "Register"}}
+
+    {{template "register-content" .}}
+
+    {{else if eq .Page "ForgotPassword"}}
+    {{template "forgot-password-content" .}}
+
+    {{else if eq .Page "ResetPassword"}}
+    {{template "reset-password-content" .}}
 
     {{else}}
 
@@ -274,6 +283,10 @@
 
                 {{else if eq .Page "Profile"}}
                 {{template "profile-content" .}}
+                {{else if eq .Page "ForgotPassword"}}
+                {{template "forgot-password-content" .}}
+                {{else if eq .Page "ResetPassword"}}
+                {{template "reset-password-content" .}}
 
                 {{end}}
 
