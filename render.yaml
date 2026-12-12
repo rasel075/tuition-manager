@@ -1,0 +1,13 @@
+
+services:
+  - type: web
+    name: tuition-manager
+    runtime: go
+    plan: free
+    buildCommand: go build -o app .
+    startCommand: ./app
+    envVars:
+      - key: GIN_MODE
+        value: release
+      - key: DATABASE_URL
+        sync: false
