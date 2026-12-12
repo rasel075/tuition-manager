@@ -45,3 +45,11 @@ desktop.ini
 tmp/
 temp/
 *.tmp
+
+# Private teacher reports and exports
+teacher1-dashboard.html
+teacher1-dues.csv
+teacher1-payments.html
+teacher2-dashboard.html
+teacher2-dues.csv
+teacher2-payments.html
