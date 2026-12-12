@@ -47,7 +47,11 @@ func main() {
 	auth := api.Group("/auth")
 	{
 		auth.POST("/register", authHandler.Register)
-		auth.POST("/login", authHandler.Login)
+		auth.POST(
+    "/login",
+    middleware.RateLimit(10, 15*time.Minute),
+    authHandler.Login,
+)
 		auth.POST("/logout", authHandler.Logout)
 
 		// Forgot Password

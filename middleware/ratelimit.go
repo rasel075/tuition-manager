@@ -16,11 +16,12 @@ type rateLimitEntry struct {
 }
 
 var (
-	rateLimitMu sync.Mutex
+	rateLimitMu  sync.Mutex
 	rateLimitMap = make(map[string]rateLimitEntry)
 )
 
-// RateLimit limits requests from each IP address.
+// RateLimit limits requests from each IP address
+// separately for each route.
 func RateLimit(maxRequests int, window time.Duration) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ip, _, err := net.SplitHostPort(c.Request.RemoteAddr)
@@ -28,18 +29,21 @@ func RateLimit(maxRequests int, window time.Duration) gin.HandlerFunc {
 			ip = c.Request.RemoteAddr
 		}
 
+		// Create a separate key for each route and IP.
+		key := c.FullPath() + "|" + ip
+
 		now := time.Now()
 
 		rateLimitMu.Lock()
 
 		// Remove expired entries.
-		for key, entry := range rateLimitMap {
+		for storedKey, entry := range rateLimitMap {
 			if now.Sub(entry.windowStart) >= window {
-				delete(rateLimitMap, key)
+				delete(rateLimitMap, storedKey)
 			}
 		}
 
-		entry, exists := rateLimitMap[ip]
+		entry, exists := rateLimitMap[key]
 
 		if !exists || now.Sub(entry.windowStart) >= window {
 			entry = rateLimitEntry{
@@ -48,20 +52,24 @@ func RateLimit(maxRequests int, window time.Duration) gin.HandlerFunc {
 			}
 		}
 
+		// Reject requests exceeding the limit.
 		if entry.count >= maxRequests {
-			retryAfter := int(time.Until(entry.windowStart.Add(window)).Seconds()) + 1
+			retryAfter := int(
+				time.Until(entry.windowStart.Add(window)).Seconds(),
+			) + 1
+
 			rateLimitMu.Unlock()
 
 			c.Header("Retry-After", "60")
 			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
-				"error": "Too many requests. Please try again later.",
+				"error":       "Too many requests. Please try again later.",
 				"retry_after": retryAfter,
 			})
 			return
 		}
 
 		entry.count++
-		rateLimitMap[ip] = entry
+		rateLimitMap[key] = entry
 
 		rateLimitMu.Unlock()
 
